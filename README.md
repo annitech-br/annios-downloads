@@ -21,6 +21,19 @@ Distribuição GNU/Linux de software livre e código aberto desenvolvida pela An
 
 <table><tr><td width="170"><img src="assets/panda.jpg" alt="Mascote original ANNiOS" width="160"></td><td>O ANNiOS Lite é uma distribuição brasileira baseada em Debian 13, com XFCE e foco no reaproveitamento de computadores, autonomia digital e inclusão. A identidade original da AnnITech acompanha o ambiente de trabalho.</td></tr></table>
 
+## Propósito socioambiental — ANNiOS Lite
+
+Esta edição foi concebida especialmente para contribuir com o reaproveitamento responsável de computadores, inclusive equipamentos doados, e a ampliação da infraestrutura tecnológica de organizações da sociedade civil, ONGs e iniciativas comunitárias, sociais, culturais e educacionais.
+
+**Menos descarte. Mais acesso. Tecnologia livre.**
+
+A proposta articula software livre, eficiência computacional, economia circular, inclusão digital e responsabilidade socioambiental, em colaboração com o ecossistema GNU/Linux. Não pressupõe superioridade técnica nem impactos ambientais ou sociais já comprovados.
+
+- [Manifesto ANNiOS Lite](MANIFESTO.md) — fundamentos e compromissos institucionais.
+- [White paper técnico-científico](docs/WHITE-PAPER.md) — referências, limites das evidências, hipóteses e protocolo de avaliação reproduzível.
+
+Desenvolvido por Juan Pablo {O'P4nd4}.
+
 ## Software livre e código aberto
 
 O código próprio do ANNiOS, incluindo scripts de compilação, configuração do sistema, instalador e testes, está disponível publicamente sob a licença MIT original. Consulte a [revisão Alpha 11](source/lite-alpha11), as [instruções de compilação](source/README.md) e as [diretrizes de contribuição](CONTRIBUTING.md).
