@@ -57,8 +57,9 @@ Leia os guias de instalacao e integridade no README.
 Antes de publicar este rascunho, revise e disponibilize as fontes correspondentes e avisos de licenca exigidos.
 "@,$encoding)
     # No --clobber and no automatic publication. Existing tags/releases cause failure.
-    gh release view $tag --repo $repo 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) { throw "Release existente; nao sera sobrescrita." }
+    $existing = gh release list --repo $repo --limit 100 --json tagName
+    if ($LASTEXITCODE -ne 0) { throw "Nao foi possivel consultar releases." }
+    if (($existing | ConvertFrom-Json | Where-Object { $_.tagName -eq $tag })) { throw "Release existente; nao sera sobrescrita." }
     $assets = @($parts | ForEach-Object { Join-Path $dir $_.Name }) + @($checks,$partChecks)
     gh release create $tag --repo $repo --target main --draft --prerelease --title "ANNiOS Lite 0.1 Alpha 11" --notes-file $notes @assets
     if ($LASTEXITCODE -ne 0) { throw "Falha no upload. Inspecione o rascunho existente antes de tentar novamente." }
