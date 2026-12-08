@@ -1,0 +1,13 @@
+[Unit]
+Description=ANNiOS opt-in boot verification
+ConditionKernelCommandLine=annios.smoke=1
+After=live-config.service display-manager.service
+Wants=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/annios-smoke-check
+TimeoutStartSec=300
+
+[Install]
+WantedBy=graphical.target

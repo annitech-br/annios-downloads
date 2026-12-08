@@ -1,0 +1,27 @@
+#!/bin/sh
+# Read-only diagnostic in the desktop user session.
+set -u
+printf '\n=== Placas de áudio PCI ===\n'
+lspci -nnk | grep -i -A3 -E 'audio device|multimedia audio controller' || true
+printf '\n=== Placas ALSA ===\n'
+aplay -l || true
+printf '\n=== Dispositivos de som do kernel ===\n'
+cat /proc/asound/cards /proc/asound/modules 2>/dev/null || true
+printf '\n=== Perfis ALSA e firmware ===\n'
+dpkg-query -W alsa-ucm-conf alsa-topology-conf firmware-intel-sound firmware-sof-signed 2>/dev/null || true
+printf '\n=== USB ===\n'
+lsusb || true
+printf '\n=== Serviços de áudio ===\n'
+systemctl --user --no-pager status pipewire pipewire-pulse wireplumber || true
+printf '\n=== Dispositivos PipeWire ===\n'
+wpctl status || true
+printf '\n=== Servidor e saídas ===\n'
+pactl info || true
+pactl list short sinks || true
+pactl list cards || true
+printf '\n=== Mixer ALSA ===\n'
+amixer scontents || true
+printf '\n=== Falhas de áudio / firmware no kernel (quando acessível) ===\n'
+journalctl -k -b --no-pager 2>/dev/null | grep -iE 'snd|sof-audio|soundwire|audio|firmware.*(fail|error)' | tail -n 80 || true
+printf '\n=== Logs da sessão ===\n'
+journalctl --user -b -u pipewire -u pipewire-pulse -u wireplumber --no-pager -n 40 || true

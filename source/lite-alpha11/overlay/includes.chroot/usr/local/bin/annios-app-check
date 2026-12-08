@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+# Check installed executables and package status; do not start graphical apps here.
+for app in libreoffice vlc mousepad ristretto atril xarchiver synaptic galculator gparted xfce4-taskmanager; do
+    if ! command -v "$app" >/dev/null 2>&1 && ! test -x "/usr/sbin/$app"; then
+        echo "Missing application: $app" >&2; exit 1
+    fi
+done
+# Query the package database once instead of reopening it for every package.
+status=$(dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw libreoffice-math libreoffice-gtk3 libreoffice-l10n-pt-br hunspell-pt-br vlc vlc-plugin-qt mousepad ristretto atril xarchiver zip unzip 7zip synaptic galculator gparted xfce4-taskmanager)
+printf '%s\n' "$status" | awk -F '\t' 'NF != 2 || $2 != "installed" { bad=1; print "Unexpected package status: " $0 > "/dev/stderr" } END { exit (bad || NR != 21) }'
+echo ANNIOS_APPS_PASS

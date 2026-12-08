@@ -1,0 +1,12 @@
+button-icon=/usr/share/icons/hicolor/scalable/apps/annios.svg
+button-title=Iniciar
+show-button-title=true
+show-button-icon=true
+show-generic-names=true
+show-menu-icons=true
+show-menu-tooltips=true
+show-category-icons=true
+load-hierarchy=true
+favorites=xfce4-file-manager.desktop,firefox-esr.desktop,libreoffice-writer.desktop,libreoffice-calc.desktop,xfce-settings-manager.desktop,annios-welcome.desktop,annios-about.desktop
+menu-width=620
+menu-height=480

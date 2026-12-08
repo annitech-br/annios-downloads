@@ -1,0 +1,62 @@
+#!/bin/sh
+set -eu
+state="${XDG_STATE_HOME:-$HOME/.local/state}/annios"
+[ ! -e "$state/identity-v2" ] || exit 0
+mkdir -p "$state"
+wall=/usr/share/backgrounds/annios/default.png
+icon=/usr/share/icons/hicolor/scalable/apps/annios.svg
+test -s "$wall"
+# Wait for both processes; never require existing backdrop properties.
+for i in $(seq 1 45); do
+    if pgrep -u "$(id -u)" -x xfdesktop >/dev/null && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null && xfconf-query -c xfce4-desktop -l >/dev/null 2>&1; then break; fi
+    sleep 1
+done
+put() {
+    channel=$1; prop=$2; type=$3; value=$4
+    if xfconf-query -c "$channel" -p "$prop" >/dev/null 2>&1; then
+        xfconf-query -c "$channel" -p "$prop" -s "$value"
+    else
+        xfconf-query -c "$channel" -p "$prop" -n -t "$type" -s "$value"
+    fi
+}
+# Handle actual XRandR monitor names, common GDK aliases, and numeric fallback.
+monitors=$(xrandr --query 2>/dev/null | awk '$2=="connected"{print $1}' || true)
+props=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true)
+for monitor in 0 default $monitors; do
+    for alias in "$monitor" "${monitor%%-*}" "$(printf '%s' "$monitor" | tr -d '-')"; do
+        for workspace in 0 1 2 3; do
+            props="$props /backdrop/screen0/monitor$alias/workspace$workspace/last-image"
+        done
+    done
+done
+for prop in $props; do
+    put xfce4-desktop "$prop" string "$wall"
+    put xfce4-desktop "${prop%/*}/image-style" int 5
+    put xfce4-desktop "${prop%/*}/backdrop-cycle-enable" bool false
+done
+put xfce4-desktop /backdrop/single-workspace-mode bool true
+put xfce4-desktop /backdrop/single-workspace-number int 0
+put xsettings /Net/IconThemeName string ANNiOS
+put xfwm4 /general/workspace_count int 1
+put xfce4-keyboard-shortcuts /commands/custom/Super_L string xfce4-popup-whiskermenu
+put xfce4-keyboard-shortcuts '/commands/custom/<Super>e' string 'exo-open --launch FileManager'
+put xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
+put xfce4-keyboard-shortcuts '/commands/custom/<Super>i' string xfce4-settings-manager
+put xfce4-keyboard-shortcuts '/xfwm4/custom/<Super>d' string show_desktop_key
+# Apply branding to existing menu plugin without replacing the user's panel layout.
+menus=0
+for prop in $(xfconf-query -c xfce4-panel -l | grep -E '^/plugins/plugin-[0-9]+$' || true); do
+    case "$(xfconf-query -c xfce4-panel -p "$prop")" in
+        applicationsmenu)
+            put xfce4-panel "$prop/button-icon" string "$icon"
+            put xfce4-panel "$prop/button-title" string ANNiOS
+            put xfce4-panel "$prop/show-button-title" bool true
+            menus=$((menus+1));;
+        whiskermenu)
+            put xfce4-panel "$prop/button-icon" string "$icon"
+            menus=$((menus+1));;
+    esac
+done
+[ "$menus" -gt 0 ]
+xfdesktop --reload
+touch "$state/identity-v2"

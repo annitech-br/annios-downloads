@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ANNiOS — identidade inicial
+Exec=/usr/local/bin/annios-first-session
+OnlyShowIn=XFCE;
+Terminal=false
