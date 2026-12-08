@@ -110,3 +110,9 @@ poppler-utils
 upower
 xfce4-power-manager
 xfce4-power-manager-data
+xfce4-settings
+bluez
+blueman
+cups
+system-config-printer
+simple-scan
