@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+bash "$ROOT/scripts/verify-approved-brand.sh"
+python3 "$ROOT/scripts/unpack-visual-v2.py"
+[[ $EUID == 0 ]] || { echo 'Execute com sudo em uma VM Debian 13 amd64.' >&2; exit 1; }
+. /etc/os-release
+[[ ${ID:-} == debian && ${VERSION_CODENAME:-} == trixie && $(dpkg --print-architecture) == amd64 ]] || { echo 'Host exigido: Debian 13 amd64.' >&2; exit 1; }
+command -v lb >/dev/null || { echo 'Instale live-build primeiro.' >&2; exit 1; }
+mkdir -p "$ROOT/build" "$ROOT/dist"
+MODE=${1:-full}
+EDITION=${ANNIOS_EDITION:-lite}
+ISO_APP="ANNiOS Lite"; ISO_VOLUME=ANNIOS_LITE_A11; INSTALL_GUI=true
+if [[ "$EDITION" != lite ]]; then
+  [[ "$MODE" == configure ]] || { echo "Use o workflow de edições ou configure." >&2; exit 2; }
+  EDITION_NAME=$(python3 "$ROOT/scripts/edition.py" name "$EDITION")
+  ISO_APP="ANNiOS $EDITION_NAME"; ISO_VOLUME="ANNIOS_${EDITION^^}_A1"
+  [[ $(python3 "$ROOT/scripts/edition.py" mode "$EDITION") != headless ]] || INSTALL_GUI=false
+fi
+case "$MODE" in
+ full) WORK=$(mktemp -d "$ROOT/build/annios.XXXXXX");;
+ configure) WORK="$ROOT/build/staged"; mkdir "$WORK";;
+ *) echo 'Uso: build.sh [full|configure]' >&2; exit 2;;
+esac
+cd "$WORK"
+export LC_ALL=C DEBIAN_FRONTEND=noninteractive
+umask 022
+printf "Build workspace: %s\n" "$WORK"
+findmnt -T "$WORK" || true
+echo ":: ANNiOS stage: configure"
+lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get --apt-recommends false --cache false --apt-options '--yes -o Acquire::Retries=3' \
+  --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' --checksums sha256 --archive-areas 'main non-free-firmware' --parent-archive-areas 'main non-free-firmware' \
+  --debian-installer live --debian-installer-gui "$INSTALL_GUI" \
+  --firmware-chroot true --firmware-binary true --security true \
+  --bootappend-live 'boot=live components quiet locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo hostname=annios username=annios user-fullname=ANNiOS' \
+  --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
+cp -a "$ROOT/overlay/." config/
+if [[ "$EDITION" != lite ]]; then python3 "$ROOT/scripts/edition.py" prepare "$EDITION" config; fi
+chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check
+# Preserve the upstream boot mechanics; customize only the copied templates.
+bash "$ROOT/scripts/brand-boot.sh" config "$ISO_APP"
+if [[ "$INSTALL_GUI" == true ]]; then
+  # Official live-build installer overlay; use the approved light/dark logos.
+  graphics=config/includes.installer/usr/share/graphics
+  mkdir -p "$graphics"
+  for variant in light dark; do
+    source=config/includes.chroot/usr/share/annios/brand/logo.svg
+    target="$graphics/logo_installer"
+    if [[ "$variant" == dark ]]; then
+      source=config/includes.chroot/usr/share/annios/brand/logo-inverse.svg
+      target="${target}_dark"
+    fi
+    cp "$source" "$target.svg"
+    rsvg-convert -w 300 "$source" -o "$target.png"
+    # Some rootskel-gtk versions use symlinks to logo_debian*.
+    legacy="${target/logo_installer/logo_debian}"
+    cp "$target.png" "$legacy.png"
+    cp "$target.svg" "$legacy.svg"
+  done
+fi
+echo ":: ANNiOS stage: validate live-build config"
+lb config --validate
+if [[ "$MODE" == configure ]]; then
+  echo "Configuração validada: $WORK"
+  exit 0
+fi
+echo ":: ANNiOS stage: bootstrap, chroot and binary"
+if ! lb build 2>&1 | tee "$ROOT/dist/build.log"; then
+  echo ":: ANNiOS build failed; collecting diagnostics" >&2
+  for f in chroot/debootstrap/debootstrap.log chroot/var/log/apt/term.log chroot/var/log/apt/history.log; do
+    if [ -f "$f" ]; then tail -n 150 "$f" >> "$ROOT/dist/build-diagnostics.log"; fi
+  done
+  exit 1
+fi
+shopt -s nullglob
+isos=("$WORK"/*.iso)
+[[ ${#isos[@]} == 1 ]] || { echo 'ISO não encontrada ou saída ambígua.' >&2; exit 1; }
+cp -- "${isos[0]}" "$ROOT/dist/annios-lite-0.1-alpha11-amd64.iso"
+cd "$ROOT/dist"
+sha256sum annios-lite-0.1-alpha11-amd64.iso > SHA256SUMS
+printf 'ISO gerada em %s\n' "$ROOT/dist"
