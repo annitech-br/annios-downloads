@@ -107,3 +107,6 @@ shared-mime-info
 desktop-file-utils
 poppler-data
 poppler-utils
+upower
+xfce4-power-manager
+xfce4-power-manager-data
