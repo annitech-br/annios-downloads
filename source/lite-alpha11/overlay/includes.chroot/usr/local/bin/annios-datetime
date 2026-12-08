@@ -1,0 +1,37 @@
+#!/bin/sh
+# Run as the desktop user; systemd-timedated uses the existing PolicyKit agent.
+set -eu
+export TEXTDOMAIN=annios
+apply() {
+    if output=$(timedatectl "$@" 2>&1); then
+        zenity --info --title="Data e hora" --text="Configuração atualizada." || :
+    else
+        zenity --error --title="Data e hora" --no-markup --text="Não foi possível alterar a configuração. Verifique a autorização administrativa.\n$output" || :
+    fi
+}
+while :; do
+    clock=$(date '+%d/%m/%Y %H:%M:%S')
+    zone=$(timedatectl show -p Timezone --value 2>/dev/null || echo desconhecido)
+    ntp=$(timedatectl show -p NTP --value 2>/dev/null || echo desconhecido)
+    case "$ntp" in yes) ntp_label=Ativado;; no) ntp_label=Desativado;; *) ntp_label=Indisponível;; esac
+    action=$(zenity --list --title="ANNiOS — Data e hora" --text="Horário: $clock\nFuso: $zone\nHorário automático: $ntp_label" --column="ID" --column="Configuração" --hide-column=1 --print-column=1 --width=460 --height=340 auto "Ativar horário automático" manual "Ajustar data e hora manualmente" zone "Alterar fuso horário" off "Desativar horário automático") || exit 0
+    case "$action" in
+        auto) apply set-ntp true ;;
+        off) apply set-ntp false ;;
+        zone)
+            selected=$(timedatectl list-timezones | zenity --list --title="Fuso horário" --column="Região / cidade" --width=480 --height=460) || continue
+            [ -n "$selected" ] || continue
+            apply set-timezone "$selected" ;;
+        manual)
+            if [ "$ntp" = yes ]; then
+                zenity --warning --title="Data e hora" --text="Desative o horário automático antes de ajustar manualmente." || :
+                continue
+            fi
+            value=$(zenity --entry --title="Ajustar data e hora" --text="Informe a data e a hora no formato AAAA-MM-DD HH:MM:SS." --entry-text="$(date '+%Y-%m-%d %H:%M:%S')") || continue
+            if ! printf '%s\n' "$value" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$' || ! date -d "$value" >/dev/null 2>&1; then
+                zenity --error --title="Data e hora" --text="Data ou horário inválido." || :
+                continue
+            fi
+            apply set-time "$value" ;;
+    esac
+done
