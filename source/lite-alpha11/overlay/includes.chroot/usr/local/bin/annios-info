@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+printf 'AnnI OS Lite | diagnóstico local\n\n'
+if [ -r /usr/share/annios/release ]; then cat /usr/share/annios/release; fi
+printf '\nKernel: '; uname -r
+printf 'Arquitetura: '; uname -m
+printf '\nMemória (MiB):\n'; free -m
+printf '\nArmazenamento:\n'; df -h /
+printf '\nÁudio e rede (PCI):\n'
+if command -v lspci >/dev/null; then lspci | grep -Ei 'audio|network|ethernet|wireless' || true; fi
+printf '\nEstado dos serviços:\n'
+if command -v systemctl >/dev/null; then
+ for service in apparmor NetworkManager systemd-zram-setup@zram0 zramswap; do
+  printf '%s: ' "$service"; systemctl is-active "$service" 2>/dev/null || true
+ done
+fi
+if [ -t 0 ]; then printf '\nPressione Enter para sair: '; read -r resposta || true; fi

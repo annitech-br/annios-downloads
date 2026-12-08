@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+# This configuration is generated in /run only for a booted Live medium.
+mountpoint -q /run/live/medium || exit 0
+getent passwd annios >/dev/null
+test -d /home/annios
+test -f /usr/share/xsessions/xfce.desktop
+case " $(cat /proc/cmdline) " in
+    *" noautologin "*|*" live-config.noautologin "*) exit 0;;
+esac
+# The normal LightDM PAM stack remains in use. No password bypass is installed.
+# LightDM configuration in /etc is writable in the Live overlay; never modify an installed system.
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/99-annios-live.conf <<'EOF'
+[Seat:*]
+autologin-user=annios
+autologin-user-timeout=0
+autologin-session=xfce
+user-session=xfce
+EOF

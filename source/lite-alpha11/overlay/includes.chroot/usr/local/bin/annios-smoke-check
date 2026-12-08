@@ -1,0 +1,133 @@
+#!/bin/sh
+set -eu
+grep -qw 'annios.smoke=1' /proc/cmdline || exit 0
+# Every stage is recorded in the guest's serial console; an error cannot pass.
+exec > /dev/ttyS0 2>&1
+# Flush milestones and bound individual D-Bus calls; no competing serial getty in QA.
+step=initialization
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then printf "\nANNIOS_SMOKE_FAIL: %s (exit %s)\n" "$step" "$rc"; fi' EXIT
+printf '\nANNIOS_SMOKE_BEGIN\n'
+step=live_medium
+mountpoint -q /run/live/medium
+printf '\nANNIOS_CHECK_LIVE_PASS\n'
+step=live_account
+getent passwd annios >/dev/null
+uid=$(id -u annios)
+test "$uid" -ge 1000
+test -d /home/annios
+test "$(stat -c %u /home/annios)" = "$uid"
+status=$(passwd -S annios | awk '{print $2}')
+test "$status" = P
+printf '\nANNIOS_CHECK_ACCOUNT_PASS\n'
+step=lightdm
+systemctl is-active --quiet lightdm.service
+printf '\nANNIOS_CHECK_LIGHTDM_PASS\n'
+# Require an authenticated desktop session, not merely a running display manager.
+if command -v xfce4-session >/dev/null 2>&1; then
+    step=xfce_session
+    found=false
+    for attempt in $(seq 1 30); do
+        if [ $((attempt % 5)) -eq 1 ]; then
+            printf '\nANNIOS_XFCE_WAIT attempt=%s\n' "$attempt"
+            timeout 5 loginctl list-sessions --no-legend || true
+            ps -u "$uid" -o pid,comm || true
+        fi
+        for session in $(timeout 5 loginctl list-sessions --no-legend | awk '$3=="annios" {print $1}'); do
+            if [ "$(timeout 5 loginctl show-session "$session" -p Type --value)" = x11 ] &&
+               [ "$(timeout 5 loginctl show-session "$session" -p Active --value)" = yes ] &&
+               pgrep -u "$uid" -x xfce4-session >/dev/null &&
+               pgrep -u "$uid" -x xfwm4 >/dev/null &&
+               pgrep -u "$uid" -x xfce4-panel >/dev/null &&
+               pgrep -u "$uid" -x xfdesktop >/dev/null; then
+                found=true
+                break
+            fi
+        done
+        [ "$found" = true ] && break
+        sleep 2
+    done
+    if [ "$found" != true ]; then
+        timeout 5 loginctl list-sessions || true
+        timeout 5 journalctl -b -u lightdm -u live-config -u systemd-logind --no-pager -n 80 || true
+        for log in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log /home/annios/.xsession-errors; do
+            if [ -r "$log" ]; then printf '\n--- %s ---\n' "$log"; tail -n 70 "$log" || true; fi
+        done
+        timeout 5 lightdm --show-config || true
+        ps -u "$uid" -o pid,comm || true
+        exit 1
+    fi
+    printf '\nANNIOS_CHECK_XFCE_SESSION_PASS\n'
+    step=desktop_identity
+    for attempt in $(seq 1 45); do
+        [ -f /home/annios/.local/state/annios/identity-v2 ] && break
+        sleep 2
+    done
+    test -f /home/annios/.local/state/annios/identity-v2
+    test -S "/run/user/$uid/bus"
+    query() { runuser -u annios -- env HOME=/home/annios XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" xfconf-query "$@"; }
+    query -c xfce4-desktop -l -v > /tmp/annios-desktop-config
+    cat /tmp/annios-desktop-config
+    grep -Eq '/last-image[[:space:]]+/usr/share/backgrounds/annios/default.png$' /tmp/annios-desktop-config
+    if grep '/last-image[[:space:]]' /tmp/annios-desktop-config | grep -v '/usr/share/backgrounds/annios/default.png$'; then exit 1; fi
+    query -c xfce4-panel -l -v > /tmp/annios-panel-config
+    cat /tmp/annios-panel-config
+    grep -Eq '/button-icon[[:space:]]+/usr/share/icons/hicolor/scalable/apps/annios.svg$' /tmp/annios-panel-config
+    panels=$(query -c xfce4-panel -p /panels | grep -E '^[0-9]+$')
+    test "$panels" = 1
+    test "$(query -c xfce4-panel -p /panels/panel-1/position)" = 'p=10;x=0;y=0'
+    test "$(query -c xfce4-panel -p /plugins/plugin-1)" = whiskermenu
+    if grep -Eq '^/plugins/plugin-[0-9]+[[:space:]]+pager$' /tmp/annios-panel-config; then exit 1; fi
+    test "$(query -c xsettings -p /Net/IconThemeName)" = ANNiOS
+    test "$(query -c xfwm4 -p /general/workspace_count)" = 1
+    test "$(query -c xfce4-keyboard-shortcuts -p /commands/custom/Super_L)" = xfce4-popup-whiskermenu
+    test "$(find /usr/share/backgrounds/annios -maxdepth 1 -name 'panda-*.jpg' | wc -l)" -eq 8
+    test "$(find /usr/share/backgrounds/annios -maxdepth 1 -name 'abstract-*.jpg' | wc -l)" -eq 6
+    test -s /usr/share/icons/ANNiOS/index.theme
+    command -v xfce4-popup-whiskermenu >/dev/null
+    printf '\nANNIOS_CHECK_DESKTOP_IDENTITY_PASS\n'
+    step=installer_launcher
+    if test -x /usr/sbin/debian-installer-launcher; then
+        grep -qx 'Name=Install ANNiOS' /usr/share/applications/debian-installer-launcher.desktop
+        grep -qx 'Name\[pt_BR\]=Instalar ANNiOS' /usr/share/applications/debian-installer-launcher.desktop
+        grep -qx 'Icon=annios' /usr/share/applications/debian-installer-launcher.desktop
+        if grep -E '^Name(\[[^]]+\])?=.*Debian' /usr/share/applications/debian-installer-launcher.desktop; then exit 1; fi
+    fi
+    printf '\nANNIOS_CHECK_INSTALLER_BRAND_PASS\n'
+    step=audio
+    as_live() { runuser -u annios -- env HOME=/home/annios XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+    ready=false
+    for attempt in $(seq 1 30); do
+        if as_live timeout 5 pactl info >/dev/null 2>&1 &&
+           as_live timeout 5 systemctl --user is-active --quiet pipewire &&
+           as_live timeout 5 systemctl --user is-active --quiet pipewire-pulse &&
+           as_live timeout 5 systemctl --user is-active --quiet wireplumber &&
+           as_live timeout 5 pactl list short sinks | grep -q 'alsa_output'; then
+            ready=true
+            break
+        fi
+        sleep 2
+    done
+    as_live timeout 15 /usr/local/bin/annios-audio-info || true
+    [ "$ready" = true ]
+    sink=$(as_live timeout 5 pactl get-default-sink)
+    case "$sink" in alsa_output.*) ;; *) echo "No ALSA default sink: $sink"; exit 1;; esac
+    # Only in the disposable QA guest; never set the real user's volume.
+    as_live timeout 5 pactl set-sink-volume "$sink" 60%
+    as_live timeout 5 pactl set-sink-mute "$sink" 0
+    as_live timeout 20 paplay --device="$sink" /usr/share/sounds/alsa/Front_Center.wav
+    as_live timeout 20 aplay -D default /usr/share/sounds/alsa/Front_Left.wav
+    printf '\nANNIOS_CHECK_AUDIO_PASS\n'
+fi
+step=brand
+grep -q '^PRETTY_NAME="ANNiOS ' /etc/os-release
+grep -q '^ANNiOS ' /etc/issue
+test -s /usr/share/annios/brand/logo.svg
+test -s /usr/share/annios/brand/mascot.svg
+test -s /usr/share/backgrounds/annios/default.png
+test -s /usr/share/annios/welcome/index.html
+test -x /usr/local/bin/annios-info
+command -v xfce4-session >/dev/null
+printf '\nANNIOS_CHECK_BRAND_PASS\n'
+step=apps
+/usr/local/bin/annios-app-check
+printf '\nANNIOS_SMOKE_PASS\n'
