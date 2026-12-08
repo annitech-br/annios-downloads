@@ -131,69 +131,7 @@ id -nG anniosqa | tr ' ' '\\n' | grep -qx sudo
 test "$(stat -c %u /home/anniosqa)" = "$uid"
 passwd -S root | awk '$2=="L"{ok=1} END{exit !ok}'
 passwd -S anniosqa | awk '$2=="P"{ok=1} END{exit !ok}'
-locale -a | grep -qi '^pt_BR[.]utf8
-grep -q '^PRETTY_NAME="ANNiOS ' /etc/os-release
-systemctl is-active --quiet lightdm.service
-printf '\\nANNIOS_INSTALLED_BOOT_PASS\\n'
-EOF
-chmod 755 /target/usr/local/lib/annios-qa-installed
-cat >/target/etc/systemd/system/annios-qa-installed.service <<'EOF'
-[Unit]
-Description=Disposable CI installed-system verification
-After=display-manager.service
-Wants=display-manager.service
-[Service]
-Type=oneshot
-ExecStart=/usr/local/lib/annios-qa-installed
-[Install]
-WantedBy=graphical.target
-EOF
-ln -s ../annios-qa-installed.service /target/etc/systemd/system/graphical.target.wants/annios-qa-installed.service
-printf '\\nANNIOS_GTK_INSTALL_LATE_PASS\\n'
-""")
-    # Start diagnostic logging from the installer startup hooks, independent of
-    # whether a preseed early_command is supported for initrd preseeding.
-    # The ISO is never modified: only the disposable QA initramfs receives this hook.
-    hook=work/'lib/debian-installer-startup.d/S99annios-qa-serial'
-    hook.parent.mkdir(parents=True,exist_ok=True)
-    hook.write_text("""#!/bin/sh
-if [ -c /dev/ttyS0 ]; then
-    (
-        printf '\\nANNIOS_QA_INSTALLER_STARTUP\\n'
-        while [ ! -f /var/log/syslog ]; do sleep 1; done
-        # Avoid verbose debconf output and exclude credential-related lines.
-        tail -n +1 -f /var/log/syslog | grep -viE 'password|passwd|secret|credential'
-    ) </dev/null >/dev/ttyS0 2>&1 &
-    (
-        while :; do
-            sleep 60
-            echo 'ANNIOS_QA_PROCESS_SNAPSHOT'
-            ps | grep -E '[X]org|[m]ain-menu|[d]ebconf|[p]artman|[l]ive-installer|[g]rub-installer' | grep -viE 'password|passwd|secret|credential' || true
-            if [ -f /var/log/Xorg.0.log ]; then tail -n 10 /var/log/Xorg.0.log; fi
-        done
-    ) </dev/null >/dev/ttyS0 2>&1 &
-fi
-""")
-    hook.chmod(0o755)
-    # Let the graphical initrd select GTK at S60frontend, after startup/preseed.
-    # Do not export DEBIAN_FRONTEND=gtk from the kernel command line: early
-    # debconf invocations may start a competing X server. Leave VGA as console;
-    # the diagnostic hook writes directly to ttyS0 independently.
-    # Concatenated gzip newc archive is supported by the Linux initramfs loader.
-    with (work/"qa-initrd.gz").open("wb") as f:
-        f.write((work/"initrd.gz").read_bytes())
-        archive=run("cpio","-o","-H","newc",input=b"preseed.cfg\nannios-qa-late.sh\nlib/debian-installer-startup.d/S99annios-qa-serial\n",cwd=work,capture_output=True).stdout
-        f.write(gzip.compress(archive,mtime=0))
-    disk=work/"target.qcow2"
-    run("qemu-img","create","-f","qcow2",str(disk),"20G")
-    kvm=os.access("/dev/kvm",os.R_OK|os.W_OK)
-    accel=["-accel","kvm","-cpu","host"] if kvm else ["-accel","tcg,thread=multi"]
-    base=["qemu-system-x86_64",*accel,"-m","4096","-smp","2","-display","none","-vga","std","-nic","none","-monitor","none","-drive",f"file={disk},format=qcow2,if=ide,index=0"]
-    guest(base+["-cdrom",str(iso),"-kernel",str(work/"kernel"),"-initrd",str(work/"qa-initrd.gz"),"-append","vga=788 auto=true priority=critical debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br ---","-no-reboot"],"gtk-install",b"ANNIOS_GTK_INSTALL_LATE_PASS",1500,True)
-    guest(base+["-boot","c","-no-reboot"],"installed-boot",b"ANNIOS_INSTALLED_BOOT_PASS",300,False)
-    (out/"install-result.txt").write_text("PASS: GTK installer completed and installed system booted from disposable disk without ISO; LightDM active.\n")
-    print("ANNIOS_FULL_INSTALL_PASS",flush=True)
-
+locale -a | grep -qi '^pt_BR[.]utf8$'
 test -s /usr/share/icons/ANNiOS/index.theme
 test -x /usr/bin/atril
 test -x /usr/local/bin/annios-datetime
