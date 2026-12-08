@@ -101,3 +101,5 @@ onboard
 apt
 ca-certificates
 debian-archive-keyring
+systemd-timesyncd
+tzdata
