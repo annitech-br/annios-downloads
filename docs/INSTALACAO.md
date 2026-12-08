@@ -21,3 +21,14 @@ Use um pendrive de pelo menos 8 GB. Em Rufus ou ferramenta equivalente, escolha 
 ## Problemas
 
 Reporte a versão, equipamento, RAM, modo BIOS/UEFI, etapa e mensagem de erro em [Issues](https://github.com/annitech-br/annios-downloads/issues). Para áudio, execute `annios-audio-info` no Live. Revise os logs para remover dados pessoais e credenciais antes de compartilhá-los.
+
+## Critérios obrigatórios para a próxima revisão (Alpha 12)
+
+- Instalador gráfico inicia em português brasileiro, com teclado brasileiro, tanto em BIOS quanto em UEFI; idioma e teclado continuam alteráveis.
+- O usuário escolhe o disco e confirma explicitamente qualquer operação destrutiva. Nenhum particionamento automático sem consentimento.
+- Sistema instalado mantém pt_BR.UTF-8, teclado correto e interface XFCE em português após reiniciar, inclusive sem internet.
+- Testar som real em alto-falante e fone, entrada de microfone, HDMI e USB em equipamentos físicos. HDA/AC97 em VM não substituem esses testes.
+- Validar fluxo de instalação e primeiro uso com usuários iniciantes, incluindo tela de boas-vindas, volume, Wi-Fi, aplicativos e atualização, sem exigir terminal.
+- Preservar identidade original do ANNiOS, baixo consumo e opção de firmware livre; documentar separadamente componentes proprietários e condições de redistribuição.
+
+**Estado:** critérios de aceite, não resultados de homologação.
