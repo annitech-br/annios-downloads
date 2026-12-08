@@ -31,7 +31,7 @@ echo ":: ANNiOS stage: configure"
 lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get --apt-recommends false --cache false --apt-options '--yes -o Acquire::Retries=3' \
   --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' --checksums sha256 --archive-areas 'main non-free-firmware' --parent-archive-areas 'main non-free-firmware' \
   --debian-installer live --debian-installer-gui "$INSTALL_GUI" \
-  --bootappend-install 'locale=pt_BR.UTF-8 country=BR keymap=br time/zone=America/Sao_Paulo priority=high' \
+  --bootappend-install 'debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br time/zone=America/Sao_Paulo passwd/root-login=false priority=high' \
   --firmware-chroot true --firmware-binary true --security true --updates true \
   --apt-secure true --apt-indices true --keyring-packages debian-archive-keyring \
   --mirror-binary https://deb.debian.org/debian/ --parent-mirror-binary https://deb.debian.org/debian/ \
