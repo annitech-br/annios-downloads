@@ -1,0 +1,5 @@
+[Default Applications]
+application/pdf=atril.desktop;
+
+[Added Associations]
+application/pdf=atril.desktop;
