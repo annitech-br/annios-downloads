@@ -1,0 +1,7 @@
+*.iso
+*.iso.part-*
+*.partial
+*.qcow2
+*.vdi
+.env
+*.pem

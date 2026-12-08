@@ -1,0 +1,34 @@
+{
+  "edition": "Lite",
+  "version": "0.1-alpha11",
+  "architecture": "amd64",
+  "channel": "experimental",
+  "public_release_status": "pending",
+  "build_date": "2026-12-07",
+  "iso": {
+    "filename": "annios-lite-0.1-alpha11-amd64.iso",
+    "bytes": 2264924160,
+    "parts": [
+      {
+        "filename": "annios-lite-0.1-alpha11-amd64.iso.part-000",
+        "bytes": 1800000000,
+        "sha256": "62dbf16ae27de271bfa2ebf548f56a5968961a9c896c9332571ce405f5b886ce"
+      },
+      {
+        "filename": "annios-lite-0.1-alpha11-amd64.iso.part-001",
+        "bytes": 464924160,
+        "sha256": "d03ee74f8479eb37f95deda26f446f5ce33e09fffa6ba633ccb333426dc2bd1c"
+      }
+    ]
+  },
+  "qa": {
+    "live": "pass",
+    "gtk_install_vm_bios": "pass",
+    "installed_boot_without_iso": "pass",
+    "hda_virtual": "pass",
+    "ac97_virtual": "pass",
+    "physical_audio": "pending",
+    "uefi_install": "pending",
+    "full_visual_review": "pending"
+  }
+}

@@ -1,0 +1,41 @@
+name: Relatar um problema
+description: Falha de instalação, hardware, download ou uso
+title: "[Problema] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versão e edição do ANNiOS
+      placeholder: Lite 0.1 Alpha 11
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Equipamento ou máquina virtual
+      description: Modelo, CPU, RAM e BIOS/UEFI (sem números de série).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Etapas para reproduzir
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Resultado esperado e observado
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs e capturas
+      description: Remova dados pessoais, tokens, senhas e informações de terceiros.
+  - type: checkboxes
+    id: checksum
+    attributes:
+      label: Integridade
+      options:
+        - label: Verifiquei o SHA-256 da ISO, se aplicável.
