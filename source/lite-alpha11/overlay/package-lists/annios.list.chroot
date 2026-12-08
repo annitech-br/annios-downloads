@@ -103,3 +103,7 @@ ca-certificates
 debian-archive-keyring
 systemd-timesyncd
 tzdata
+shared-mime-info
+desktop-file-utils
+poppler-data
+poppler-utils
