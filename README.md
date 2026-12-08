@@ -13,7 +13,7 @@ Distribuição GNU/Linux de software livre e código aberto desenvolvida pela An
 ![Desktop](https://img.shields.io/badge/desktop-XFCE-102A43)
 ![Idioma](https://img.shields.io/badge/idioma-pt--BR-102A43)
 
-[**Código-fonte**](source/README.md) · [**Downloads oficiais**](https://github.com/annitech-br/annios-downloads/releases) · [Instalação](docs/INSTALACAO.md) · [Verificar integridade](docs/INTEGRIDADE.md) · [Suporte](https://github.com/annitech-br/annios-downloads/issues)
+[**Código-fonte**](source/README.md) · [**Downloads oficiais — SourceForge**](https://sourceforge.net/projects/annios/files/Lite/0.1-alpha11/) · [Site oficial](https://annitech-br.github.io/annios/) · [Instalação](docs/INSTALACAO.md) · [Verificar integridade](docs/INTEGRIDADE.md) · [Suporte](https://github.com/annitech-br/annios-downloads/issues)
 
 </div>
 
@@ -44,11 +44,11 @@ A imagem Alpha 11 inclui componentes de firmware não livre da seção `non-free
 
 | Edição | Versão | Arquitetura | Tamanho | Disponibilidade |
 | --- | --- | --- | --- | --- |
-| Lite | 0.1 Alpha 11 | amd64 (x86-64) | 2,265 GB | Aguardando publicação pública |
+| Lite | 0.1 Alpha 11 | amd64 (x86-64) | 2,265 GB | Enviado ao SourceForge; espelhos pendentes de verificação |
 
 A Alpha 11 passou por instalação gráfica automatizada e reinicialização pelo disco instalado em máquina virtual, além de testes Live e áudio virtual HDA/AC97. Ainda não é uma versão estável: áudio físico, instalação UEFI e revisão visual integral estão pendentes.
 
-As versões oficiais serão publicadas exclusivamente em [Releases](https://github.com/annitech-br/annios-downloads/releases). Nenhuma ISO pública está disponível neste momento. Os arquivos automáticos “Source code” do GitHub não são imagens instaláveis.
+A ISO completa, o arquivo SHA256SUMS e o inventário packages.tsv foram enviados ao [SourceForge](https://sourceforge.net/projects/annios/files/Lite/0.1-alpha11/) em 8 de dezembro de 2026. A disponibilidade pública nos espelhos e a revisão de redistribuição permanecem pendentes de confirmação. Não é necessário reunir partes para a ISO completa. Os arquivos automáticos “Source code” do GitHub não são imagens instaláveis.
 
 ## Antes de instalar
 
@@ -64,9 +64,9 @@ Os requisitos mínimos são metas de engenharia, não resultados de certificaç�
 
 ## Comece por aqui
 
-1. Consulte [Releases](https://github.com/annitech-br/annios-downloads/releases).
-2. Baixe as duas partes e os checksums da versão desejada.
-3. [Verifique e reúna as partes](docs/INTEGRIDADE.md).
+1. Consulte o [SourceForge](https://sourceforge.net/projects/annios/files/Lite/0.1-alpha11/).
+2. Após a confirmação de publicação e redistribuição, obtenha a ISO completa e SHA256SUMS.
+3. [Verifique a integridade da ISO](docs/INTEGRIDADE.md).
 4. [Siga o guia de instalação](docs/INSTALACAO.md).
 
 ## Documentação e comunidade
