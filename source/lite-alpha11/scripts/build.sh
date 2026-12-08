@@ -40,6 +40,14 @@ lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get
   --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
 cp -a "$ROOT/overlay/." config/
 if [[ "$EDITION" != lite ]]; then python3 "$ROOT/scripts/edition.py" prepare "$EDITION" config; fi
+# Use the same panel defaults for new XFCE users and sessions without a local profile.
+if [[ "$EDITION" == lite ]]; then
+  overlay=config/includes.chroot
+  panel=xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+  whisker=xfce4/panel/whiskermenu-1.rc
+  install -D -m 644 "$overlay/etc/skel/.config/$panel" "$overlay/etc/xdg/$panel"
+  install -D -m 644 "$overlay/etc/skel/.config/$whisker" "$overlay/etc/xdg/$whisker"
+fi
 chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check config/includes.chroot/usr/local/bin/annios-datetime
 # Preserve the upstream boot mechanics; customize only the copied templates.
 bash "$ROOT/scripts/brand-boot.sh" config "$ISO_APP"
