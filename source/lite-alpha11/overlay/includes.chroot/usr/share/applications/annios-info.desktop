@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Diagnóstico AnnI OS
+Comment=Exibe informações locais de hardware e serviços
+Exec=annios-info
+Icon=utilities-system-monitor
+Terminal=true
+Categories=System;Monitor;

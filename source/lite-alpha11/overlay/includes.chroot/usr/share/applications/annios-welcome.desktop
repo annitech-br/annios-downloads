@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bem-vindo ao ANNiOS
+Comment=Conheça o sistema e seus primeiros passos
+Exec=annios-welcome
+Icon=annios
+Terminal=false
+Categories=System;Documentation;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sobre o ANNiOS
+Comment=Versão, autoria e informações do sistema
+Exec=/usr/local/bin/annios-about
+Icon=annios-info
+Terminal=false
+Categories=System;Settings;

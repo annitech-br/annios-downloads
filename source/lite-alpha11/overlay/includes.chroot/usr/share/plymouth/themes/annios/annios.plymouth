@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ANNiOS
+Description=Identidade visual ANNiOS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/annios
+ScriptFile=/usr/share/plymouth/themes/annios/annios.script
