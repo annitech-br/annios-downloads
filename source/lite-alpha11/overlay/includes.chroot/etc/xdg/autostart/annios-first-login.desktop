@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Primeiros passos do ANNiOS
+Exec=/usr/local/bin/annios-control --first-login
+OnlyShowIn=XFCE;
+Terminal=false
+StartupNotify=false
