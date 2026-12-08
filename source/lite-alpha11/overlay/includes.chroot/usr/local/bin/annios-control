@@ -1,0 +1,120 @@
+#!/bin/sh
+# ANNiOS graphical utilities. Run as a normal desktop user.
+set -eu
+umask 077
+export LANG=pt_BR.UTF-8 LANGUAGE=pt_BR:pt:en
+if [ "$(id -u)" = 0 ]; then
+    zenity --error --title="ANNiOS" --text="Abra esta ferramenta na sua conta pessoal, não como root." || :
+    exit 1
+fi
+notice() { zenity --info --title="ANNiOS" --no-markup --text="$1" || :; }
+error() { zenity --error --title="ANNiOS" --no-markup --text="$1" || :; }
+launch() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        error "Esta ferramenta não está disponível nesta edição."
+        return
+    fi
+    "$@" >/dev/null 2>&1 &
+}
+audio() {
+    while :; do
+        action=$(zenity --list --title="ANNiOS — Som" --text="Selecione uma opção." --hide-column=1 --print-column=1 --column="ID" --column="Ação" --width=480 --height=330 config "Escolher alto-falantes e microfone" test "Reproduzir som de teste" restart "Reiniciar serviços de áudio" report "Salvar diagnóstico de áudio") || return 0
+        case "$action" in
+            config) launch pavucontrol ;;
+            test)
+                if zenity --question --title="Teste de som" --text="Reduza o volume antes de iniciar. Você deverá ouvir o teste nos alto-falantes selecionados."; then
+                    if timeout 15 speaker-test -t wav -c 2 -l 1 >/dev/null 2>&1; then
+                        notice "Teste concluído. Se não ouviu o som, confira a saída de áudio."
+                    else
+                        error "O teste não terminou normalmente. Confira a saída ou salve o diagnóstico."
+                    fi
+                fi ;;
+            restart)
+                if zenity --question --title="Recuperar som" --text="Interromper temporariamente o áudio e reiniciar os serviços da sua sessão?"; then
+                    if systemctl --user restart pipewire.service pipewire-pulse.service wireplumber.service; then
+                        notice "Serviços reiniciados. Teste o som novamente."
+                    else
+                        error "Não foi possível reiniciar todos os serviços. Salve o diagnóstico."
+                    fi
+                fi ;;
+            report)
+                dest=$(zenity --file-selection --save --confirm-overwrite --filename="$HOME/annios-audio.txt" --title="Salvar diagnóstico") || continue
+                if /usr/local/bin/annios-audio-info >"$dest" 2>&1; then
+                    notice "Diagnóstico salvo. Revise dados pessoais e identificadores antes de compartilhar."
+                else error "Não foi possível salvar o diagnóstico."; fi ;;
+        esac
+    done
+}
+packages() {
+    if command -v synaptic-pkexec >/dev/null 2>&1; then
+        launch synaptic-pkexec
+    elif [ -x /usr/sbin/synaptic ] && command -v pkexec >/dev/null 2>&1; then
+        launch pkexec /usr/sbin/synaptic
+    else
+        error "Gerenciador de pacotes indisponível."
+    fi
+}
+backup() {
+    src=$(zenity --file-selection --directory --title="Escolha a pasta que deseja copiar") || return 0
+    dst=$(zenity --file-selection --directory --title="Escolha o destino do backup") || return 0
+    src=$(realpath -e -- "$src") || return 0
+    dst=$(realpath -e -- "$dst") || return 0
+    case "$dst/" in "$src/"*) error "Escolha um destino fora da pasta de origem."; return 0;; esac
+    [ "$src" != / ] || { error "Escolha uma pasta pessoal, não o disco inteiro."; return 0; }
+    zenity --question --title="Backup de arquivos" --no-markup --text="Copiar os arquivos de $src para uma nova pasta em $dst? Nenhum arquivo existente será substituído." || return 0
+    target=$(mktemp -d -- "$dst/ANNiOS-backup-$(date +%Y%m%d)-XXXXXX") || { error "Destino sem permissão de escrita."; return 0; }
+    # Copy into a new directory only, never delete or overwrite an earlier backup.
+    if cp -a -- "$src/." "$target/"; then
+        notice "Cópia concluída em: $target. Confira os arquivos antes de depender do backup."
+    else
+        error "A cópia não foi concluída. Os arquivos parciais estão em $target."
+    fi
+}
+guide() {
+    while :; do
+        action=$(zenity --list --title="Bem-vindo ao ANNiOS" --text="Configure o seu ambiente. Você pode voltar a este guia a qualquer momento." --hide-column=1 --print-column=1 --column="ID" --column="Primeiros passos" --width=520 --height=400 network "Conectar à internet" time "Ajustar data e hora" sound "Testar o som" screen "Ajustar a tela" keyboard "Teclado" power "Bateria e energia" packages "Aplicativos e atualizações" help "Ajuda e documentação" finish "Concluir") || return 1
+        case "$action" in
+            network) launch nm-connection-editor ;;
+            time) launch annios-datetime ;;
+            sound) audio ;;
+            screen) launch xfce4-display-settings ;;
+            keyboard) launch xfce4-keyboard-settings ;;
+            power) launch xfce4-power-manager-settings ;;
+            packages) packages ;;
+            help) launch xdg-open /usr/share/annios/welcome/index.html ;;
+            finish) return 0 ;;
+        esac
+    done
+}
+case "${1:-}" in
+    --first-login)
+        # Never activate the persistent welcome flow in a Live session.
+        if grep -qw 'boot=live' /proc/cmdline || mountpoint -q /run/live/medium; then exit 0; fi
+        config="${XDG_CONFIG_HOME:-$HOME/.config}/annios"
+        mkdir -p -- "$config"
+        [ ! -e "$config/welcome-completed" ] || exit 0
+        if guide; then touch "$config/welcome-completed"; fi
+        exit 0 ;;
+    --guide) guide || :; exit 0 ;;
+    --audio) audio; exit 0 ;;
+    --packages) packages; exit 0 ;;
+    --backup) backup; exit 0 ;;
+esac
+while :; do
+    action=$(zenity --list --title="ANNiOS — Central de controle" --text="Escolha o que deseja configurar." --hide-column=1 --print-column=1 --column="ID" --column="Configuração" --width=520 --height=450 network "Internet e rede" time "Data e hora" audio "Som e microfone" power "Bateria e energia" display "Tela e resolução" keyboard "Teclado" appearance "Aparência" settings "Configurações avançadas" packages "Aplicativos e atualizações" backup "Backup de arquivos" help "Ajuda" guide "Primeiros passos" about "Sobre o ANNiOS") || exit 0
+    case "$action" in
+        network) launch nm-connection-editor ;;
+        time) launch annios-datetime ;;
+        audio) audio ;;
+        power) launch xfce4-power-manager-settings ;;
+        display) launch xfce4-display-settings ;;
+        keyboard) launch xfce4-keyboard-settings ;;
+        appearance) launch xfce4-appearance-settings ;;
+        settings) launch xfce4-settings-manager ;;
+        packages) packages ;;
+        backup) backup ;;
+        help) launch xdg-open /usr/share/annios/welcome/index.html ;;
+        guide) guide || : ;;
+        about) launch annios-about ;;
+    esac
+done
