@@ -57,3 +57,13 @@ Reporte a versão, equipamento, RAM, modo BIOS/UEFI, etapa e mensagem de erro em
 - Conta pessoal criada com credenciais próprias, login funcional e privilégios administrativos somente conforme a política. Nenhuma credencial padrão, conta temporária ou regra de autologin persistente após finalizar.
 - Testar áudio físico e periféricos, locale persistente, teclado ABNT e consumo de memória em hardware de baixo desempenho.
 - Atualizar testes automatizados de instalação para o fluxo em duas fases e validar com usuários iniciantes. A mudança é especificação, não evidência de implementação ou homologação.
+
+## Alpha 12 — repositórios APT e atualizações
+
+O build passa a declarar explicitamente os espelhos upstream da versão trixie, atualizações, segurança, validação de assinaturas e índices APT, com apt, ca-certificates e debian-archive-keyring na lista de pacotes. Isso não comprova que as fontes sobrevivam ao instalador: é necessário verificar após boot pelo disco instalado, sem a ISO.
+
+Critérios bloqueantes com rede disponível: `command -v apt`, `command -v sudo`, `sudo apt-get update -o APT::Update::Error-Mode=any`, `apt-cache policy` e instalação real de um pacote de teste não pré-instalado; repetir após instalação offline e conexão posterior, BIOS e UEFI. Verificar fontes trixie, trixie-updates e trixie-security, sem entradas cdrom ativas exigindo a ISO e sem erros de assinatura. Distinguir falhas de DNS, rede, permissões, PATH e pacotes ausentes. Não desabilitar autenticação APT.
+
+Canal próprio ANNiOS: publicar pacotes .deb versionados (interface, configuração inicial, ferramentas, correções) e seus fontes/licenças, metadados Packages e Release/InRelease assinados por chave dedicada, HTTPS, distribuição de chave pública com Signed-By, canais experimental e estável separados. Não adicionar URL ainda não publicada às fontes do cliente. A chave privada nunca fica no GitHub público. Exigir instalação, atualização, rejeição de assinatura inválida e teste de regressão antes de ativar o canal. Synaptic permanece disponível enquanto a central gráfica própria não estiver pronta.
+
+Estado: alterações de build propostas; servidor APT próprio, assinatura, publicação, integração no cliente e teste real ainda pendentes.
