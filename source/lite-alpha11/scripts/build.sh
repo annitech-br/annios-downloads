@@ -32,7 +32,10 @@ lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get
   --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' --checksums sha256 --archive-areas 'main non-free-firmware' --parent-archive-areas 'main non-free-firmware' \
   --debian-installer live --debian-installer-gui "$INSTALL_GUI" \
   --bootappend-install 'locale=pt_BR.UTF-8 country=BR keymap=br priority=high' \
-  --firmware-chroot true --firmware-binary true --security true \
+  --firmware-chroot true --firmware-binary true --security true --updates true \
+  --apt-secure true --apt-indices true --keyring-packages debian-archive-keyring \
+  --mirror-binary https://deb.debian.org/debian/ --parent-mirror-binary https://deb.debian.org/debian/ \
+  --mirror-binary-security https://security.debian.org/ --parent-mirror-binary-security https://security.debian.org/ \
   --bootappend-live 'boot=live components quiet locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo hostname=annios username=annios user-fullname=ANNiOS' \
   --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
 cp -a "$ROOT/overlay/." config/
