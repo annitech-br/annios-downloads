@@ -31,7 +31,7 @@ echo ":: ANNiOS stage: configure"
 lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get --apt-recommends false --cache false --apt-options '--yes -o Acquire::Retries=3' \
   --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' --checksums sha256 --archive-areas 'main non-free-firmware' --parent-archive-areas 'main non-free-firmware' \
   --debian-installer live --debian-installer-gui "$INSTALL_GUI" \
-  --bootappend-install 'locale=pt_BR.UTF-8 country=BR keymap=br priority=high' \
+  --bootappend-install 'locale=pt_BR.UTF-8 country=BR keymap=br time/zone=America/Sao_Paulo priority=high' \
   --firmware-chroot true --firmware-binary true --security true --updates true \
   --apt-secure true --apt-indices true --keyring-packages debian-archive-keyring \
   --mirror-binary https://deb.debian.org/debian/ --parent-mirror-binary https://deb.debian.org/debian/ \
@@ -40,7 +40,7 @@ lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get
   --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
 cp -a "$ROOT/overlay/." config/
 if [[ "$EDITION" != lite ]]; then python3 "$ROOT/scripts/edition.py" prepare "$EDITION" config; fi
-chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check
+chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check config/includes.chroot/usr/local/bin/annios-datetime
 # Preserve the upstream boot mechanics; customize only the copied templates.
 bash "$ROOT/scripts/brand-boot.sh" config "$ISO_APP"
 if [[ "$INSTALL_GUI" == true ]]; then
