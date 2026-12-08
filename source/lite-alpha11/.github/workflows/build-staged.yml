@@ -1,0 +1,252 @@
+name: Build ANNiOS ISO by verified stages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ci/staged-build-request.txt'
+permissions:
+  contents: read
+concurrency:
+  group: annios-iso-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate sources and initialize container
+        run: |
+          set -euo pipefail
+          bash scripts/validate.sh
+          mkdir -p stage-logs dist
+          df -h . | tee stage-logs/host.log
+          docker run -d --name annios-stage --privileged --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src" --workdir /src debian:13 sleep infinity
+      - name: Install tools and configure
+        timeout-minutes: 7
+        run: |
+          set -o pipefail
+          docker exec annios-stage bash scripts/install-build-deps.sh 2>&1 | tee stage-logs/dependencies.log
+          docker exec annios-stage bash scripts/build.sh configure 2>&1 | tee stage-logs/configure.log
+      - name: Validate exact package list against Debian repositories
+        timeout-minutes: 4
+        run: |
+          set -o pipefail
+          docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src,readonly" debian:13 sh -euxc '
+            printf "%s\n" "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main non-free-firmware" "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie-updates main non-free-firmware" "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian-security trixie-security main non-free-firmware" > /etc/apt/sources.list
+            rm -f /etc/apt/sources.list.d/debian.sources
+            apt-get -o Acquire::Retries=2 update
+            xargs -r apt-get -s --no-install-recommends install < /src/overlay/package-lists/annios.list.chroot
+          ' > stage-logs/package-resolution.log 2>&1 || { tail -n 100 stage-logs/package-resolution.log; exit 1; }
+          tail -n 10 stage-logs/package-resolution.log
+      - name: Bootstrap Debian
+        timeout-minutes: 9
+        run: |
+          set -o pipefail
+          docker exec -e LC_ALL=C -e DEBIAN_FRONTEND=noninteractive -w /src/build/staged annios-stage lb bootstrap --debug 2>&1 | tee stage-logs/bootstrap.log
+      - name: Preserve bootstrap evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: annios-bootstrap-evidence
+          path: stage-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Inspect capacity before chroot
+        run: |
+          df -h . | tee -a stage-logs/host.log
+          free -m | tee -a stage-logs/host.log
+          docker exec annios-stage du -sh /src/build/staged/chroot
+      - name: Install packages and customize chroot
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          # Full output retained on disk; bounded heartbeat avoids log flooding.
+          docker exec -e LC_ALL=C -e DEBIAN_FRONTEND=noninteractive -w /src/build/staged annios-stage lb chroot > stage-logs/chroot.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          while kill -0 "$pid" 2>/dev/null; do
+            date -u
+            tail -n 12 stage-logs/chroot.log || true
+            df -h . | tail -n 1
+            sleep 15
+          done
+          wait "$pid" || { tail -n 120 stage-logs/chroot.log; exit 1; }
+          trap - EXIT
+          tail -n 40 stage-logs/chroot.log
+          docker exec -w /src/build/staged annios-stage sh -ec '
+            test -x chroot/usr/bin/xfce4-session
+            test -x chroot/usr/local/bin/annios-smoke-check
+            test -s chroot/usr/share/backgrounds/annios/default.png
+            test -s chroot/usr/share/annios/brand/logo.svg
+            test -s chroot/usr/share/annios/brand/mascot.svg
+            test -s chroot/usr/share/annios/welcome/index.html
+            chroot chroot dpkg-query -W user-setup libpam-systemd live-tools
+            chroot chroot /usr/local/bin/annios-app-check
+            chroot chroot dpkg-query -W > /src/dist/packages.tsv
+            wc -l /src/dist/packages.tsv
+          ' 2>&1 | tee stage-logs/chroot-check.log
+      - name: Preserve chroot evidence
+        if: always()
+        run: |
+          sudo cp build/staged/chroot/var/log/apt/term.log stage-logs/apt-term.log 2>/dev/null || true
+          sudo cp build/staged/chroot/var/log/apt/history.log stage-logs/apt-history.log 2>/dev/null || true
+          df -h . >> stage-logs/host.log
+          sudo chmod -R a+rX stage-logs dist
+      - name: Upload chroot evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: annios-chroot-evidence
+          path: |
+            stage-logs/
+            dist/packages.tsv
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Include Debian live installer (mandatory)
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          docker exec -e LC_ALL=C -e DEBIAN_FRONTEND=noninteractive -w /src/build/staged annios-stage lb installer 2>&1 | tee stage-logs/installer.log
+          if grep -Fq "Can't be verbose and quiet at the same time" stage-logs/installer.log; then echo 'Conflicting wget flags'; exit 1; fi
+          sudo test -s build/staged/binary/firmware/Contents-firmware
+          sudo test -s build/staged/binary/install/vmlinuz
+          sudo test -s build/staged/binary/install/initrd.gz
+          if grep -q "^LB_DEBIAN_INSTALLER_GUI='true'" build/staged/config/binary; then
+            sudo test -s build/staged/binary/install/gtk/vmlinuz
+            sudo test -s build/staged/binary/install/gtk/initrd.gz
+          fi
+      - name: Construct ISO
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          docker exec -e LC_ALL=C -e DEBIAN_FRONTEND=noninteractive -w /src/build/staged annios-stage lb binary --debug 2>&1 | tee stage-logs/binary.log
+          shopt -s nullglob
+          isos=(build/staged/*.iso)
+          [[ ${#isos[@]} == 1 ]] || { echo "Expected exactly one ISO"; exit 1; }
+          sudo mv -- "${isos[0]}" dist/annios-lite-0.1-alpha11-amd64.iso
+          sudo chmod a+r dist/annios-lite-0.1-alpha11-amd64.iso
+          cd dist
+          sha256sum annios-lite-0.1-alpha11-amd64.iso > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          stat -c %s annios-lite-0.1-alpha11-amd64.iso | tee iso-size-bytes.txt
+          test "$(cat iso-size-bytes.txt)" -lt 2500000000 || { echo 'ISO exceeds experimental Lite target of 2.5 GB'; exit 1; }
+      - name: Preserve binary evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: annios-binary-evidence
+          path: |
+            stage-logs/binary.log
+            dist/SHA256SUMS
+            dist/iso-size-bytes.txt
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Install QEMU verification tools
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso python3-pil cpio openssl
+      - name: Enable KVM on disposable runner when available
+        run: |
+          if [ -c /dev/kvm ]; then
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+            ls -l /dev/kvm
+          else
+            echo "KVM unavailable; smoke test will use TCG."
+          fi
+      - name: Verify live boot and BIOS and UEFI catalog
+        timeout-minutes: 23
+        run: bash scripts/smoke-iso.sh dist/annios-lite-0.1-alpha11-amd64.iso
+      - name: Verify actual GTK installer logos in ISO
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          xorriso -osirrox on -indev dist/annios-lite-0.1-alpha11-amd64.iso -extract /install/gtk/initrd.gz "$tmp/initrd.gz"
+          mkdir "$tmp/extracted"
+          (cd "$tmp/extracted"; gzip -dc ../initrd.gz | cpio -id --quiet --no-absolute-filenames 'usr/share/graphics/logo*')
+          for logo in logo_installer logo_installer_dark; do
+            expected="build/staged/config/includes.installer/usr/share/graphics/$logo.png"
+            actual="$tmp/extracted/usr/share/graphics/$logo.png"
+            cmp "$expected" "$actual"
+            sha256sum "$actual"
+          done | tee dist/installer-brand-check.txt
+      - name: Verify AC97 audio on separate emulated hardware
+        timeout-minutes: 23
+        run: |
+          mkdir -p dist/ac97
+          ANNIOS_QA_OUT=dist/ac97 ANNIOS_QA_AUDIO_MODEL=ac97 bash scripts/smoke-iso.sh dist/annios-lite-0.1-alpha11-amd64.iso
+      - name: Free isolated build storage before installation QA
+        run: |
+          docker rm -f annios-stage
+          sudo rm -rf -- "$GITHUB_WORKSPACE/build/staged"
+          df -h .
+      - name: Install with GTK frontend and boot installed disk without ISO
+        timeout-minutes: 33
+        run: python3 scripts/qa-install.py dist/annios-lite-0.1-alpha11-amd64.iso dist/install-qa
+      - name: Store verified Alpha 11 as a private draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = true
+          test -s dist/install-qa/install-result.txt
+          grep -q '^PASS:' dist/install-qa/install-result.txt
+          grep -q '^PASS:' dist/smoke-result.txt
+          grep -q '^PASS:' dist/ac97/smoke-result.txt
+          test -s dist/installer-brand-check.txt
+          tar -czf dist/qa-evidence.tar.gz stage-logs dist/install-qa dist/ac97 dist/smoke-result.txt dist/audio-result.txt dist/installer-brand-check.txt dist/desktop-screenshot.ppm dist/installer-check.txt dist/boot-catalog.txt
+          cd dist
+          sha256sum -c SHA256SUMS
+          iso=annios-lite-0.1-alpha11-amd64.iso
+          test "$(stat -c %s "$iso")" = "$(cat iso-size-bytes.txt)"
+          split -b 1800000000 -d -a 3 "$iso" "$iso.part-"
+          sha256sum "$iso".part-* > PARTS-SHA256SUMS
+          tag="annios-lite-alpha11-qa-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Refusing to overwrite existing release'; exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "ANNiOS Lite Alpha 11 - QA experimental" --notes "Private draft: automated GTK install and disk reboot, HDA/AC97 and logo checks passed. Physical audio, manual visual inspection and UEFI installation are not certified. Verify PARTS-SHA256SUMS, concatenate parts in order, then verify SHA256SUMS." SHA256SUMS PARTS-SHA256SUMS iso-size-bytes.txt packages.tsv qa-evidence.tar.gz "$iso".part-*
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets --jq '{url,isDraft,assets:[.assets[].name]}'
+      - name: Print diagnostic summaries if any gate fails
+        if: failure()
+        run: |
+          for f in dist/smoke-result.txt dist/ac97/smoke-result.txt dist/install-qa/gtk-install.serial.log dist/install-qa/installed-boot.serial.log; do
+            if [ -f "$f" ]; then printf '\n--- %s ---\n' "$f"; tail -n 80 "$f"; fi
+          done
+      - name: Upload final evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: annios-staged-final-evidence
+          path: |
+            stage-logs/
+            dist/boot-catalog.txt
+            dist/installer-check.txt
+            dist/installer-serial.log
+            dist/installer-qemu.log
+            dist/smoke-serial.log
+            dist/smoke-result.txt
+            dist/smoke-qemu.log
+            dist/audio-result.txt
+            dist/desktop-screenshot.ppm
+            dist/installer-brand-check.txt
+            dist/ac97/*.txt
+            dist/ac97/*.log
+            dist/ac97/*.ppm
+            dist/install-qa/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Remove isolated build container
+        if: always()
+        run: docker rm -f annios-stage || true
