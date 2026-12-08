@@ -20,6 +20,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Validate graphical tools and build experimental deb
+        run: |
+          set -euo pipefail
+          sh -n overlay/includes.chroot/usr/local/bin/annios-control
+          bash -n scripts/build-packages.sh
+          bash scripts/build-packages.sh
+          dpkg-deb --contents dist/packages/pool/main/a/annios-desktop-tools/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-experimental-deb
+          path: source/lite-alpha11/dist/packages/pool/**/*.deb
+          retention-days: 3
+          if-no-files-found: error
       - name: Build experimental image in disposable Debian container
         run: |
           set -euo pipefail
