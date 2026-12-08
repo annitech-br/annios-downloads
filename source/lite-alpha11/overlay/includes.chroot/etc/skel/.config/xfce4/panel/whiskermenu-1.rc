@@ -7,6 +7,6 @@ show-menu-icons=true
 show-menu-tooltips=true
 show-category-icons=true
 load-hierarchy=true
-favorites=xfce4-file-manager.desktop,firefox-esr.desktop,libreoffice-writer.desktop,libreoffice-calc.desktop,xfce-settings-manager.desktop,annios-welcome.desktop,annios-about.desktop
+favorites=xfce4-file-manager.desktop,firefox-esr.desktop,libreoffice-writer.desktop,libreoffice-calc.desktop,annios-control.desktop,annios-first-steps.desktop,annios-packages.desktop,annios-welcome.desktop,annios-about.desktop
 menu-width=620
 menu-height=480
