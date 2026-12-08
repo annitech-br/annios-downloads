@@ -6,6 +6,8 @@
 
 Distribuição GNU/Linux de software livre e código aberto desenvolvida pela AnnITech.
 
+Desenvolvido por Juan Pablo {O'P4nd4}.
+
 [![Código próprio: MIT](https://img.shields.io/badge/c%C3%B3digo_pr%C3%B3prio-MIT-102A43)](source/lite-alpha11/LICENSE)
 
 ![Canal](https://img.shields.io/badge/canal-experimental-F96C28)
