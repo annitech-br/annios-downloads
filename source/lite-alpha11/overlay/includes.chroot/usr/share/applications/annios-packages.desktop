@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Aplicativos e atualizações
+Name[pt_BR]=Aplicativos e atualizações
+Comment=Gerencie os pacotes disponíveis
+Exec=/usr/local/bin/annios-control --packages
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;
+StartupNotify=false
