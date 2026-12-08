@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar ANNiOS
+Name[pt_BR]=Instalar ANNiOS
+Name[en]=Install ANNiOS
+Comment=Instale o sistema no computador
+Comment[pt_BR]=Instale o sistema no computador
+Comment[en]=Install the system on this computer
+Exec=su-to-root -X -c /usr/sbin/debian-installer-launcher
+TryExec=/usr/sbin/debian-installer-launcher
+Icon=annios
+Categories=System;
+StartupNotify=true
+Terminal=true
