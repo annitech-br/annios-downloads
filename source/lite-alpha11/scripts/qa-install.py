@@ -135,6 +135,11 @@ locale -a | grep -qi '^pt_BR[.]utf8$'
 test -s /usr/share/icons/ANNiOS/index.theme
 test -x /usr/bin/atril
 test -x /usr/local/bin/annios-datetime
+test -x /usr/local/bin/annios-control
+test -x /usr/local/bin/annios-audio-info
+test -s /etc/xdg/autostart/annios-first-login.desktop
+test -s /usr/share/applications/annios-control.desktop
+sh -n /usr/local/bin/annios-control
 test -x /usr/bin/apt
 test -x /usr/bin/xfce4-session
 grep -q '^PRETTY_NAME="ANNiOS ' /etc/os-release
