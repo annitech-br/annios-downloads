@@ -70,7 +70,7 @@ for p in paths:
     ET.ElementTree(root).write(p,encoding="utf-8",xml_declaration=True)
 PYTHEME
 fi
-chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check config/includes.chroot/usr/local/bin/annios-datetime
+chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check config/includes.chroot/usr/local/bin/annios-datetime config/includes.chroot/usr/local/bin/annios-control config/includes.chroot/usr/local/bin/annios-audio-info
 # Preserve the upstream boot mechanics; customize only the copied templates.
 bash "$ROOT/scripts/brand-boot.sh" config "$ISO_APP"
 if [[ "$INSTALL_GUI" == true ]]; then
