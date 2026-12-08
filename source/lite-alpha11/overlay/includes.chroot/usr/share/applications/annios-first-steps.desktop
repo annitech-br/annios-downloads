@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Primeiros passos
+Name[pt_BR]=Primeiros passos
+Comment=Guia de configuração do ambiente
+Exec=/usr/local/bin/annios-control --guide
+Icon=help-browser
+Terminal=false
+Categories=Utility;Settings;
+StartupNotify=false
