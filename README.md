@@ -54,6 +54,7 @@ Os requisitos mínimos são metas de engenharia, não resultados de certificaç�
 - [Relatar um problema](https://github.com/annitech-br/annios-downloads/issues/new/choose)
 - [Política de segurança](SECURITY.md)
 - [Licenças e código-fonte correspondente](docs/LICENCIAMENTO.md)
+- [Publicação de releases (mantenedores)](docs/PUBLICACAO.md)
 - [Manifesto técnico Alpha 11](releases/lite-alpha11.json)
 
 Este repositório é o canal de distribuição, não o ambiente interno de desenvolvimento. Não distribuímos imagens não verificadas como versões estáveis.
