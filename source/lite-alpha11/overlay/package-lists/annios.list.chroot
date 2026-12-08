@@ -98,3 +98,6 @@ orca
 speech-dispatcher
 espeak-ng
 onboard
+apt
+ca-certificates
+debian-archive-keyring
