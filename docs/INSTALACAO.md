@@ -67,3 +67,9 @@ Critérios bloqueantes com rede disponível: `command -v apt`, `command -v sudo`
 Canal próprio ANNiOS: publicar pacotes .deb versionados (interface, configuração inicial, ferramentas, correções) e seus fontes/licenças, metadados Packages e Release/InRelease assinados por chave dedicada, HTTPS, distribuição de chave pública com Signed-By, canais experimental e estável separados. Não adicionar URL ainda não publicada às fontes do cliente. A chave privada nunca fica no GitHub público. Exigir instalação, atualização, rejeição de assinatura inválida e teste de regressão antes de ativar o canal. Synaptic permanece disponível enquanto a central gráfica própria não estiver pronta.
 
 Estado: alterações de build propostas; servidor APT próprio, assinatura, publicação, integração no cliente e teste real ainda pendentes.
+
+## Alpha 12 — data e hora
+
+Incluir tzdata e systemd-timesyncd, configurar America/Sao_Paulo na instalação e disponibilizar Data e hora no menu, com ajuste de fuso, NTP e data/hora manual via timedatectl e autorização PolicyKit. Não liberar privilégios administrativos sem autenticação. A integração ao relógio do painel e ao assistente de primeiro boot permanece pendente.
+
+Teste após instalação: verificar `timedatectl status`, fuso persistente após reinício, serviço NTP ativo e sincronização real quando a rede estiver disponível; testar alteração manual offline, reativação do NTP e autorização administrativa na interface. Verificar RTC e coexistência com Windows, sem alterar automaticamente a política de RTC. Validar data correta antes de testar HTTPS e APT. Não declarar a função homologada antes de testar no disco instalado.
