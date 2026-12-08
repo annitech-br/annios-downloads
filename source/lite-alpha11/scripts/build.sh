@@ -31,6 +31,7 @@ echo ":: ANNiOS stage: configure"
 lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get --apt-recommends false --cache false --apt-options '--yes -o Acquire::Retries=3' \
   --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' --checksums sha256 --archive-areas 'main non-free-firmware' --parent-archive-areas 'main non-free-firmware' \
   --debian-installer live --debian-installer-gui "$INSTALL_GUI" \
+  --bootappend-install 'locale=pt_BR.UTF-8 country=BR keymap=br priority=high' \
   --firmware-chroot true --firmware-binary true --security true \
   --bootappend-live 'boot=live components quiet locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo hostname=annios username=annios user-fullname=ANNiOS' \
   --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
