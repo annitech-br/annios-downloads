@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+rsvg-convert -w 1920 -h 1080 /usr/share/backgrounds/annios/default.svg -o /usr/share/backgrounds/annios/default.png
+rsvg-convert -w 600 /usr/share/annios/brand/logo-inverse.svg -o /usr/share/plymouth/themes/annios/logo.png
+chmod 755 /usr/local/bin/annios-first-session /usr/local/bin/annios-welcome
+# Keep upstream fallback files via dpkg-divert; replace only the built-in default SVG.
+# This covers unknown monitor identifiers before first-session runs.
+for default in /usr/share/backgrounds/xfce/xfce-x.svg /usr/share/images/desktop-base/default; do
+    if [ -e "$default" ] || [ -L "$default" ]; then
+        dpkg-divert --local --rename --add --divert "$default.annios-original" "$default"
+        ln -s /usr/share/backgrounds/annios/default.svg "$default"
+    fi
+done
+# Tema instalado, mas não ativado nesta alpha: validar prompts de senha e recuperação primeiro.
+
+chmod 755 /usr/local/bin/annios-smoke-check
+# Activate the normal systemd user sockets and session policy service.
+systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
+chmod 755 /usr/local/bin/annios-audio-info
+# Retain the upstream launcher implementation and permission mechanism.
+launcher=/usr/share/applications/debian-installer-launcher.desktop
+if [ -f "$launcher" ]; then
+    dpkg-divert --local --rename --add --divert "$launcher.distrib" "$launcher"
+    cat > "$launcher" <<'EOF'
+[Desktop Entry]
+Version=1.0
+Name=Install ANNiOS
+Name[pt]=Instalar ANNiOS
+Name[pt_BR]=Instalar ANNiOS
+Comment=Install ANNiOS on your computer
+Comment[pt_BR]=Instalar o ANNiOS no computador
+Exec=su-to-root -X -c /usr/sbin/debian-installer-launcher
+Icon=annios
+Type=Application
+Categories=System;
+StartupNotify=true
+Terminal=true
+EOF
+fi
+systemctl enable annios-smoke.service
+
+chmod 755 /usr/local/bin/annios-about
+gtk-update-icon-cache -f -t /usr/share/icons/ANNiOS || true

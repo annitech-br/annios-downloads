@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+# Display identity is independent of package distribution and signing.
+. /usr/share/annios/release
+name=$NAME
+version=$VERSION
+# Keep Debian ID, suite, version and other technical compatibility values.
+# /etc/os-release is a local override; do not alter /usr/lib/os-release.
+awk -v n="$name" -v v="$version" '
+BEGIN { print "NAME=\"" n "\""; print "PRETTY_NAME=\"" n " " v "\""; print "LOGO=annios" }
+! /^(NAME|PRETTY_NAME|LOGO|HOME_URL|SUPPORT_URL|BUG_REPORT_URL)=/ { print }
+' /usr/lib/os-release > /etc/os-release.annios
+rm -f /etc/os-release
+mv /etc/os-release.annios /etc/os-release
+printf '%s %s \\n \\l\n\n' "$name" "$version" > /etc/issue
+printf '%s %s\n' "$name" "$version" > /etc/issue.net
+mkdir -p /etc/default/grub.d
+printf 'GRUB_DISTRIBUTOR="%s"\n' "$name" > /etc/default/grub.d/99-annios.cfg

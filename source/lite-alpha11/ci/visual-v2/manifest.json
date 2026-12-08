@@ -1,0 +1,815 @@
+{
+  "schema": 1,
+  "archives": [
+    {
+      "name": "icons",
+      "parts": [
+        "ci/visual-v2/icons-000.b64"
+      ],
+      "entries": [
+        {
+          "path": "usr/share/icons/ANNiOS/index.theme",
+          "method": 8,
+          "crc32": 3886526008,
+          "size": 192,
+          "offset": 0,
+          "length": 157
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/acessibilidade.svg",
+          "method": 8,
+          "crc32": 1801290410,
+          "size": 649,
+          "offset": 157,
+          "length": 333
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/ajuda.svg",
+          "method": 8,
+          "crc32": 2386273987,
+          "size": 747,
+          "offset": 490,
+          "length": 381
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/annios-info.svg",
+          "method": 8,
+          "crc32": 3859435709,
+          "size": 614,
+          "offset": 871,
+          "length": 318
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/annios-installer.svg",
+          "method": 8,
+          "crc32": 3433885099,
+          "size": 728,
+          "offset": 1189,
+          "length": 331
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/annios.svg",
+          "method": 8,
+          "crc32": 2538472464,
+          "size": 1119,
+          "offset": 1520,
+          "length": 582
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/applications-accessories.svg",
+          "method": 8,
+          "crc32": 1801290410,
+          "size": 649,
+          "offset": 2102,
+          "length": 333
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/applications-internet.svg",
+          "method": 8,
+          "crc32": 78319456,
+          "size": 765,
+          "offset": 2435,
+          "length": 354
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/applications-multimedia.svg",
+          "method": 8,
+          "crc32": 2635530696,
+          "size": 779,
+          "offset": 2789,
+          "length": 359
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/applications-office.svg",
+          "method": 8,
+          "crc32": 4163204369,
+          "size": 1173,
+          "offset": 3148,
+          "length": 427
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/applications-other.svg",
+          "method": 8,
+          "crc32": 1384712472,
+          "size": 767,
+          "offset": 3575,
+          "length": 356
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/arquivos.svg",
+          "method": 8,
+          "crc32": 2362135465,
+          "size": 741,
+          "offset": 3931,
+          "length": 362
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/atualizacoes.svg",
+          "method": 8,
+          "crc32": 2171278520,
+          "size": 726,
+          "offset": 4293,
+          "length": 365
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/audio-volume-high.svg",
+          "method": 8,
+          "crc32": 438680138,
+          "size": 611,
+          "offset": 4658,
+          "length": 326
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/central-de-aplicativos.svg",
+          "method": 8,
+          "crc32": 1384712472,
+          "size": 767,
+          "offset": 4984,
+          "length": 356
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/computador.svg",
+          "method": 8,
+          "crc32": 3517053045,
+          "size": 829,
+          "offset": 5340,
+          "length": 378
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/computer-laptop.svg",
+          "method": 8,
+          "crc32": 3517053045,
+          "size": 829,
+          "offset": 5718,
+          "length": 378
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/computer.svg",
+          "method": 8,
+          "crc32": 3517053045,
+          "size": 829,
+          "offset": 6096,
+          "length": 378
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/configuracoes.svg",
+          "method": 8,
+          "crc32": 1780420517,
+          "size": 1333,
+          "offset": 6474,
+          "length": 341
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/debian-installer-launcher.svg",
+          "method": 8,
+          "crc32": 3433885099,
+          "size": 728,
+          "offset": 6815,
+          "length": 331
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/desligar.svg",
+          "method": 8,
+          "crc32": 372331749,
+          "size": 551,
+          "offset": 7146,
+          "length": 313
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/distributor-logo.svg",
+          "method": 8,
+          "crc32": 2538472464,
+          "size": 1119,
+          "offset": 7459,
+          "length": 582
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/documentos.svg",
+          "method": 8,
+          "crc32": 3494791159,
+          "size": 714,
+          "offset": 8041,
+          "length": 329
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/downloads.svg",
+          "method": 8,
+          "crc32": 2032004017,
+          "size": 874,
+          "offset": 8370,
+          "length": 393
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/drive-harddisk.svg",
+          "method": 8,
+          "crc32": 3517053045,
+          "size": 829,
+          "offset": 8763,
+          "length": 378
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/edit-find.svg",
+          "method": 8,
+          "crc32": 533790339,
+          "size": 533,
+          "offset": 9141,
+          "length": 298
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/escritorio.svg",
+          "method": 8,
+          "crc32": 4163204369,
+          "size": 1173,
+          "offset": 9439,
+          "length": 427
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/folder-documents.svg",
+          "method": 8,
+          "crc32": 3494791159,
+          "size": 714,
+          "offset": 9866,
+          "length": 329
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/folder-download.svg",
+          "method": 8,
+          "crc32": 2032004017,
+          "size": 874,
+          "offset": 10195,
+          "length": 393
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/folder-downloads.svg",
+          "method": 8,
+          "crc32": 2032004017,
+          "size": 874,
+          "offset": 10588,
+          "length": 393
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/folder-home.svg",
+          "method": 8,
+          "crc32": 3321099003,
+          "size": 687,
+          "offset": 10981,
+          "length": 336
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/folder.svg",
+          "method": 8,
+          "crc32": 2362135465,
+          "size": 741,
+          "offset": 11317,
+          "length": 362
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/go-home.svg",
+          "method": 8,
+          "crc32": 3321099003,
+          "size": 687,
+          "offset": 11679,
+          "length": 336
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/help-about.svg",
+          "method": 8,
+          "crc32": 3859435709,
+          "size": 614,
+          "offset": 12015,
+          "length": 318
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/help-browser.svg",
+          "method": 8,
+          "crc32": 2386273987,
+          "size": 747,
+          "offset": 12333,
+          "length": 381
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/help-contents.svg",
+          "method": 8,
+          "crc32": 2386273987,
+          "size": 747,
+          "offset": 12714,
+          "length": 381
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/impressoras.svg",
+          "method": 8,
+          "crc32": 4153322104,
+          "size": 827,
+          "offset": 13095,
+          "length": 364
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/inicio.svg",
+          "method": 8,
+          "crc32": 3321099003,
+          "size": 687,
+          "offset": 13459,
+          "length": 336
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/instalar-annios.svg",
+          "method": 8,
+          "crc32": 3433885099,
+          "size": 728,
+          "offset": 13795,
+          "length": 331
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/internet.svg",
+          "method": 8,
+          "crc32": 78319456,
+          "size": 765,
+          "offset": 14126,
+          "length": 354
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/lixeira.svg",
+          "method": 8,
+          "crc32": 567001269,
+          "size": 710,
+          "offset": 14480,
+          "length": 347
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/menu-annios.svg",
+          "method": 8,
+          "crc32": 2538472464,
+          "size": 1119,
+          "offset": 14827,
+          "length": 582
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/multimedia-player.svg",
+          "method": 8,
+          "crc32": 2635530696,
+          "size": 779,
+          "offset": 15409,
+          "length": 359
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/multimedia-volume-control.svg",
+          "method": 8,
+          "crc32": 438680138,
+          "size": 611,
+          "offset": 15768,
+          "length": 326
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/multimidia.svg",
+          "method": 8,
+          "crc32": 2635530696,
+          "size": 779,
+          "offset": 16094,
+          "length": 359
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/network-wireless-signal-excellent.svg",
+          "method": 8,
+          "crc32": 673711612,
+          "size": 574,
+          "offset": 16453,
+          "length": 328
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/network-wireless.svg",
+          "method": 8,
+          "crc32": 673711612,
+          "size": 574,
+          "offset": 16781,
+          "length": 328
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/network-workgroup.svg",
+          "method": 8,
+          "crc32": 673711612,
+          "size": 574,
+          "offset": 17109,
+          "length": 328
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/org.xfce.settings.manager.svg",
+          "method": 8,
+          "crc32": 1780420517,
+          "size": 1333,
+          "offset": 17437,
+          "length": 341
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/org.xfce.terminal.svg",
+          "method": 8,
+          "crc32": 4263216062,
+          "size": 758,
+          "offset": 17778,
+          "length": 345
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/org.xfce.thunar.svg",
+          "method": 8,
+          "crc32": 2362135465,
+          "size": 741,
+          "offset": 18123,
+          "length": 362
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/pavucontrol.svg",
+          "method": 8,
+          "crc32": 438680138,
+          "size": 611,
+          "offset": 18485,
+          "length": 326
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/pesquisar.svg",
+          "method": 8,
+          "crc32": 533790339,
+          "size": 533,
+          "offset": 18811,
+          "length": 298
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/preferences-desktop-accessibility.svg",
+          "method": 8,
+          "crc32": 1801290410,
+          "size": 649,
+          "offset": 19109,
+          "length": 333
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/preferences-desktop.svg",
+          "method": 8,
+          "crc32": 1780420517,
+          "size": 1333,
+          "offset": 19442,
+          "length": 341
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/preferences-system-printing.svg",
+          "method": 8,
+          "crc32": 4153322104,
+          "size": 827,
+          "offset": 19783,
+          "length": 364
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/preferences-system-privacy.svg",
+          "method": 8,
+          "crc32": 1199278128,
+          "size": 1084,
+          "offset": 20147,
+          "length": 438
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/preferences-system.svg",
+          "method": 8,
+          "crc32": 1780420517,
+          "size": 1333,
+          "offset": 20585,
+          "length": 341
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/printer.svg",
+          "method": 8,
+          "crc32": 4153322104,
+          "size": 827,
+          "offset": 20926,
+          "length": 364
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/rede.svg",
+          "method": 8,
+          "crc32": 673711612,
+          "size": 574,
+          "offset": 21290,
+          "length": 328
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/security-high.svg",
+          "method": 8,
+          "crc32": 1199278128,
+          "size": 1084,
+          "offset": 21618,
+          "length": 438
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/seguranca.svg",
+          "method": 8,
+          "crc32": 1199278128,
+          "size": 1084,
+          "offset": 22056,
+          "length": 438
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/sobre-o-sistema.svg",
+          "method": 8,
+          "crc32": 3859435709,
+          "size": 614,
+          "offset": 22494,
+          "length": 318
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/software-update-available.svg",
+          "method": 8,
+          "crc32": 2171278520,
+          "size": 726,
+          "offset": 22812,
+          "length": 365
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/som.svg",
+          "method": 8,
+          "crc32": 438680138,
+          "size": 611,
+          "offset": 23177,
+          "length": 326
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/start-here.svg",
+          "method": 8,
+          "crc32": 2538472464,
+          "size": 1119,
+          "offset": 23503,
+          "length": 582
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/system-file-manager.svg",
+          "method": 8,
+          "crc32": 2362135465,
+          "size": 741,
+          "offset": 24085,
+          "length": 362
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/system-log-out.svg",
+          "method": 8,
+          "crc32": 372331749,
+          "size": 551,
+          "offset": 24447,
+          "length": 313
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/system-search.svg",
+          "method": 8,
+          "crc32": 533790339,
+          "size": 533,
+          "offset": 24760,
+          "length": 298
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/system-shutdown.svg",
+          "method": 8,
+          "crc32": 372331749,
+          "size": 551,
+          "offset": 25058,
+          "length": 313
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/system-software-install.svg",
+          "method": 8,
+          "crc32": 1384712472,
+          "size": 767,
+          "offset": 25371,
+          "length": 356
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/system-software-update.svg",
+          "method": 8,
+          "crc32": 2171278520,
+          "size": 726,
+          "offset": 25727,
+          "length": 365
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/terminal.svg",
+          "method": 8,
+          "crc32": 4263216062,
+          "size": 758,
+          "offset": 26092,
+          "length": 345
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/text-x-generic.svg",
+          "method": 8,
+          "crc32": 3494791159,
+          "size": 714,
+          "offset": 26437,
+          "length": 329
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/thunar.svg",
+          "method": 8,
+          "crc32": 2362135465,
+          "size": 741,
+          "offset": 26766,
+          "length": 362
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/user-home.svg",
+          "method": 8,
+          "crc32": 3321099003,
+          "size": 687,
+          "offset": 27128,
+          "length": 336
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/user-trash-full.svg",
+          "method": 8,
+          "crc32": 567001269,
+          "size": 710,
+          "offset": 27464,
+          "length": 347
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/user-trash.svg",
+          "method": 8,
+          "crc32": 567001269,
+          "size": 710,
+          "offset": 27811,
+          "length": 347
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/utilities-terminal.svg",
+          "method": 8,
+          "crc32": 4263216062,
+          "size": 758,
+          "offset": 28158,
+          "length": 345
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/video-x-generic.svg",
+          "method": 8,
+          "crc32": 2635530696,
+          "size": 779,
+          "offset": 28503,
+          "length": 359
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/web-browser.svg",
+          "method": 8,
+          "crc32": 78319456,
+          "size": 765,
+          "offset": 28862,
+          "length": 354
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/x-office-document.svg",
+          "method": 8,
+          "crc32": 4163204369,
+          "size": 1173,
+          "offset": 29216,
+          "length": 427
+        },
+        {
+          "path": "usr/share/icons/ANNiOS/scalable/apps/xfce4-terminal.svg",
+          "method": 8,
+          "crc32": 4263216062,
+          "size": 758,
+          "offset": 29643,
+          "length": 345
+        }
+      ]
+    },
+    {
+      "name": "panda",
+      "parts": [
+        "ci/visual-v2/panda-000.b64",
+        "ci/visual-v2/panda-001.b64",
+        "ci/visual-v2/panda-002.b64",
+        "ci/visual-v2/panda-003.b64",
+        "ci/visual-v2/panda-004.b64"
+      ],
+      "entries": [
+        {
+          "path": "usr/share/backgrounds/annios/panda-01-institucional.jpg",
+          "method": 8,
+          "crc32": 1279665348,
+          "size": 197529,
+          "offset": 0,
+          "length": 185788
+        },
+        {
+          "path": "usr/share/backgrounds/annios/panda-02-escuro-minimalista.jpg",
+          "method": 8,
+          "crc32": 1481562408,
+          "size": 119948,
+          "offset": 185788,
+          "length": 104626
+        },
+        {
+          "path": "usr/share/backgrounds/annios/panda-03-claro-minimalista.jpg",
+          "method": 8,
+          "crc32": 4143161120,
+          "size": 187518,
+          "offset": 290414,
+          "length": 175418
+        },
+        {
+          "path": "usr/share/backgrounds/annios/panda-04-panda-discreto.jpg",
+          "method": 8,
+          "crc32": 328308375,
+          "size": 137741,
+          "offset": 465832,
+          "length": 123793
+        },
+        {
+          "path": "usr/share/backgrounds/annios/panda-05-alto-contraste.jpg",
+          "method": 8,
+          "crc32": 1169196496,
+          "size": 80772,
+          "offset": 589625,
+          "length": 55140
+        },
+        {
+          "path": "usr/share/backgrounds/annios/panda-06-abstrato-annitech.jpg",
+          "method": 8,
+          "crc32": 3952676721,
+          "size": 182584,
+          "offset": 644765,
+          "length": 170058
+        },
+        {
+          "path": "usr/share/backgrounds/annios/panda-07-inclusao-digital.jpg",
+          "method": 8,
+          "crc32": 4081924855,
+          "size": 185516,
+          "offset": 814823,
+          "length": 174138
+        },
+        {
+          "path": "usr/share/backgrounds/annios/panda-08-premium.jpg",
+          "method": 8,
+          "crc32": 3037681455,
+          "size": 174915,
+          "offset": 988961,
+          "length": 162033
+        }
+      ]
+    },
+    {
+      "name": "abstract",
+      "parts": [
+        "ci/visual-v2/abstract-000.b64",
+        "ci/visual-v2/abstract-001.b64",
+        "ci/visual-v2/abstract-002.b64",
+        "ci/visual-v2/abstract-003.b64",
+        "ci/visual-v2/abstract-004.b64",
+        "ci/visual-v2/abstract-005.b64",
+        "ci/visual-v2/abstract-006.b64"
+      ],
+      "entries": [
+        {
+          "path": "usr/share/backgrounds/annios/abstract-01-azul-institucional.jpg",
+          "method": 8,
+          "crc32": 871789217,
+          "size": 268952,
+          "offset": 0,
+          "length": 268282
+        },
+        {
+          "path": "usr/share/backgrounds/annios/abstract-02-ondas-de-vidro.jpg",
+          "method": 8,
+          "crc32": 2058641991,
+          "size": 274950,
+          "offset": 268282,
+          "length": 273856
+        },
+        {
+          "path": "usr/share/backgrounds/annios/abstract-03-abstrato-escuro.jpg",
+          "method": 8,
+          "crc32": 478365764,
+          "size": 274534,
+          "offset": 542138,
+          "length": 273253
+        },
+        {
+          "path": "usr/share/backgrounds/annios/abstract-04-geometria-azul.jpg",
+          "method": 8,
+          "crc32": 2743807048,
+          "size": 284975,
+          "offset": 815391,
+          "length": 284068
+        },
+        {
+          "path": "usr/share/backgrounds/annios/abstract-05-onda-luminosa.jpg",
+          "method": 8,
+          "crc32": 1338606983,
+          "size": 282306,
+          "offset": 1099459,
+          "length": 281693
+        },
+        {
+          "path": "usr/share/backgrounds/annios/abstract-06-azul-suave.jpg",
+          "method": 8,
+          "crc32": 4169546164,
+          "size": 275602,
+          "offset": 1381152,
+          "length": 274518
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+ANNiOS Lite 0.1 alpha 2 — imagem experimental
+Tecnologia livre. Autonomia digital. Engenharia brasileira.
+
+Use primeiro em uma máquina virtual ou sessão Live.
+Não instale em disco físico sem backup. Não há garantia de compatibilidade.
+Verifique o SHA256SUMS fornecido com o artefato.
+Projeto: https://github.com/pandaoproprio/annios
