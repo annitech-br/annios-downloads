@@ -4,20 +4,28 @@
 
 **Tecnologia livre. Autonomia digital. Engenharia brasileira.**
 
-Distribuição GNU/Linux desenvolvida pela AnnITech.
+Distribuição GNU/Linux de software livre e código aberto desenvolvida pela AnnITech.
+
+[![Código próprio: MIT](https://img.shields.io/badge/c%C3%B3digo_pr%C3%B3prio-MIT-102A43)](source/lite-alpha11/LICENSE)
 
 ![Canal](https://img.shields.io/badge/canal-experimental-F96C28)
 ![Arquitetura](https://img.shields.io/badge/arquitetura-amd64-102A43)
 ![Desktop](https://img.shields.io/badge/desktop-XFCE-102A43)
 ![Idioma](https://img.shields.io/badge/idioma-pt--BR-102A43)
 
-[**Downloads oficiais**](https://github.com/annitech-br/annios-downloads/releases) · [Instalação](docs/INSTALACAO.md) · [Verificar integridade](docs/INTEGRIDADE.md) · [Suporte](https://github.com/annitech-br/annios-downloads/issues)
+[**Código-fonte**](source/README.md) · [**Downloads oficiais**](https://github.com/annitech-br/annios-downloads/releases) · [Instalação](docs/INSTALACAO.md) · [Verificar integridade](docs/INTEGRIDADE.md) · [Suporte](https://github.com/annitech-br/annios-downloads/issues)
 
 </div>
 
 ## Conheça o ANNiOS Lite
 
 <table><tr><td width="170"><img src="assets/panda.jpg" alt="Mascote original ANNiOS" width="160"></td><td>O ANNiOS Lite é uma distribuição brasileira baseada em Debian 13, com XFCE e foco no reaproveitamento de computadores, autonomia digital e inclusão. A identidade original da AnnITech acompanha o ambiente de trabalho.</td></tr></table>
+
+## Software livre e código aberto
+
+O código próprio do ANNiOS, incluindo scripts de compilação, configuração do sistema, instalador e testes, está disponível publicamente sob a licença MIT original. Consulte a [revisão Alpha 11](source/lite-alpha11), as [instruções de compilação](source/README.md) e as [diretrizes de contribuição](CONTRIBUTING.md).
+
+A imagem Alpha 11 inclui componentes de firmware não livre da seção `non-free-firmware` do Debian para compatibilidade de hardware. Portanto, não é uma distribuição integralmente livre de componentes proprietários. O código-fonte correspondente dos pacotes de terceiros e a revisão das condições de redistribuição ainda são requisitos para publicar a ISO.
 
 ## Downloads
 
@@ -57,7 +65,7 @@ Os requisitos mínimos são metas de engenharia, não resultados de certificaç�
 - [Publicação de releases (mantenedores)](docs/PUBLICACAO.md)
 - [Manifesto técnico Alpha 11](releases/lite-alpha11.json)
 
-Este repositório é o canal de distribuição, não o ambiente interno de desenvolvimento. Não distribuímos imagens não verificadas como versões estáveis.
+Este repositório público reúne o código-fonte da distribuição e seu canal oficial de downloads. O histórico interno de desenvolvimento e os registros privados de homologação permanecem separados. Não distribuímos imagens não verificadas como versões estáveis.
 
 ---
 

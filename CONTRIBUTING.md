@@ -1,0 +1,3 @@
+# Contribua com o ANNiOS
+
+Contribuições são bem-vindas. Abra uma issue descrevendo a proposta ou falha, faça um fork e envie um pull request. As contribuições de código próprio devem ser compatíveis com a licença MIT, respeitar as licenças de terceiros, preservar avisos e incluir testes quando aplicável. Não inclua credenciais, dados pessoais, logs privados ou binários de origem não comprovada. Alterações de interface devem respeitar a identidade visual aprovada. Alterações no instalador e no áudio devem incluir evidências de homologação. A versão publicada não deve ser considerada estável até que os critérios sejam atendidos.
