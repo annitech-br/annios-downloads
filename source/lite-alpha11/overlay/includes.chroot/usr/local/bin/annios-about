@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 . /usr/share/annios/release
-zenity --info --title="Sobre o ANNiOS" --width=480 --text="<b>$NAME</b>\nVersão $VERSION · $ARCH\n\n<b>Juan Panda Pablo M Pinheiro</b>\nPanda o Pablo · Panda o Próprio\nAnnITech\nRio de Janeiro — RJ, Brasil\n\nTecnologia livre. Autonomia digital. Responsabilidade social.\n\nCom reconhecimento às comunidades de software livre."
+zenity --info --title="Sobre o ANNiOS" --width=480 --text="<b>$NAME</b>\nVersão $VERSION · $ARCH\n\nDesenvolvido por\n<b>$DEVELOPER</b>\nAnnITech\nRio de Janeiro — RJ, Brasil\n\nTecnologia livre. Autonomia digital. Responsabilidade social.\n\nCom reconhecimento às comunidades de software livre."
