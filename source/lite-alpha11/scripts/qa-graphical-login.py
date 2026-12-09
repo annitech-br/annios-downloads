@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI-only OEM pilot installation into a fresh disposable disk; verify first boot and provisioning.
 Never inject the QA preseed into the distributable ISO."""
-import gzip, hashlib, json, os, pathlib, secrets, socket, subprocess, sys, tempfile, time
+import gzip, hashlib, json, os, pathlib, secrets, shutil, socket, subprocess, sys, tempfile, time
 iso=pathlib.Path(sys.argv[1]).resolve(strict=True)
 out=pathlib.Path(sys.argv[2]).resolve()
 out.mkdir(parents=True,exist_ok=True)
@@ -120,6 +120,8 @@ with tempfile.TemporaryDirectory(prefix="annios-install-qa-") as td:
     preseed="\n".join(line for line in original.splitlines() if not line.startswith("d-i preseed/late_command"))+"\n"
     preseed+="""d-i partman-auto/disk string /dev/sda
 d-i partman-auto/method string regular
+d-i partman-partitioning/default_label string gpt
+d-i partman-partitioning/choose_label select gpt
 d-i partman-auto/choose_recipe select atomic
 d-i partman-partitioning/confirm_write_new_label boolean true
 d-i partman/choose_partition select finish
@@ -146,6 +148,10 @@ done
 [ "$found" = true ]
 test -x /target/usr/bin/xfce4-session
 test -s /target/usr/share/annios/brand/logo.svg
+test -d /sys/firmware/efi
+test -d /target/boot/efi/EFI
+find /target/boot/efi/EFI -type f -iname '*.efi' | grep -q .
+echo ANNIOS_QA_UEFI_INSTALL_PASS
 mkdir -p /target/usr/local/lib /target/etc/systemd/system/graphical.target.wants
 cat >/target/usr/local/lib/annios-qa-installed <<'EOF'
 #!/bin/sh
@@ -154,6 +160,11 @@ exec >/dev/ttyS0 2>&1
 trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo ANNIOS_QA_GUEST_FAIL; fi' EXIT
 ! mountpoint -q /run/live/medium
 ! grep -qw 'boot=live' /proc/cmdline
+test -d /sys/firmware/efi
+mountpoint -q /boot/efi
+test "$(findmnt -n -o FSTYPE /boot/efi)" = vfat
+find /boot/efi/EFI -type f -iname '*.efi' | grep -q .
+echo ANNIOS_QA_UEFI_DISK_BOOT_PASS
 if [ ! -f /var/lib/annios-oem/complete ]; then
     test -f /var/lib/annios-oem/ready
     ! getent passwd anniosqa
@@ -296,14 +307,24 @@ fi
     run("qemu-img","create","-f","qcow2",str(disk),"20G")
     kvm=os.access("/dev/kvm",os.R_OK|os.W_OK)
     accel=["-accel","kvm","-cpu","host"] if kvm else ["-accel","tcg,thread=multi"]
-    base=["qemu-system-x86_64",*accel,"-m","4096","-smp","2","-display","none","-vga","std","-monitor","none","-drive",f"file={disk},format=qcow2,if=ide,index=0"]
+    # Use a real virtual UEFI implementation and persistent NVRAM.
+    # Secure Boot remains outside this non-secure OVMF test.
+    code=pathlib.Path("/usr/share/OVMF/OVMF_CODE_4M.fd").resolve(strict=True)
+    nvram=work/"OVMF_VARS.fd"
+    shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd",nvram)
+    base=["qemu-system-x86_64",*accel,"-machine","q35","-m","4096","-smp","2","-display","none","-vga","std","-monitor","none",
+          "-drive",f"if=pflash,unit=0,format=raw,readonly=on,file={code}",
+          "-drive",f"if=pflash,unit=1,format=raw,file={nvram}",
+          "-drive",f"file={disk},format=qcow2,if=ide,index=0"]
     guest(base+["-nic","none","-cdrom",str(iso),"-kernel",str(work/"kernel"),"-initrd",str(work/"qa-initrd.gz"),"-append","vga=788 auto=true priority=critical debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br ---","-no-reboot"],"gtk-install",b"ANNIOS_GTK_INSTALL_LATE_PASS",1500,True)
     guest(base+["-nic","none","-boot","c","-no-reboot"],"installed-boot",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",720,True)
     guest(base+["-nic","none","-boot","c","-no-reboot"],"reboot-login",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",720,True)
+    assert b"ANNIOS_QA_UEFI_INSTALL_PASS" in (out/"gtk-install.serial.log").read_bytes()
     assert b"ANNIOS_QA_GUI_PROVISION_PASS" in (out/"installed-boot.serial.log").read_bytes()
     assert b"ANNIOS_QA_REBOOT_CLEANUP_PASS" in (out/"reboot-login.serial.log").read_bytes()
     for name in ("installed-boot","reboot-login"):
+        assert b"ANNIOS_QA_UEFI_DISK_BOOT_PASS" in (out/(name+".serial.log")).read_bytes()
         assert b"ANNIOS_QA_GRAPHICAL_LOGIN_PASS" in (out/(name+".serial.log")).read_bytes()
         assert b"ANNIOS_QA_DESKTOP_DEFAULTS_PASS" in (out/(name+".serial.log")).read_bytes()
-    (out/"install-result.txt").write_text("PASS: virtual keyboard completed the installed first-boot wizard, authenticated the new XFCE account, verified locale and desktop defaults, rebooted, removed temporary account, and authenticated again.\n")
-    print("ANNIOS_GRAPHICAL_LOGIN_AND_REBOOT_PASS",flush=True)
+    (out/"install-result.txt").write_text("PASS: UEFI installation with GPT and mounted ESP; virtual keyboard completed the installed first-boot wizard, authenticated the new XFCE account, verified locale and desktop defaults, rebooted, removed temporary account, and authenticated again.\n")
+    print("ANNIOS_UEFI_INSTALL_AND_REBOOT_PASS",flush=True)
