@@ -1,0 +1,12 @@
+[Unit]
+Description=Initialize ANNiOS package sources after installation
+ConditionPathExists=!/var/lib/annios/apt-first-boot/complete
+Before=apt-daily.service apt-daily-upgrade.service display-manager.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/annios/apt-first-boot
+
+[Install]
+WantedBy=multi-user.target
