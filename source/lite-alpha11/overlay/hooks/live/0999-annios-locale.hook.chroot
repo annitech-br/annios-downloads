@@ -9,3 +9,4 @@ locale-gen
 update-locale --reset LANG=pt_BR.UTF-8 LANGUAGE=pt_BR:pt:en
 locale -a | grep -qi '^pt_BR\.utf8$'
 systemctl enable systemd-timesyncd.service
+systemctl enable annios-apt-first-boot.service
