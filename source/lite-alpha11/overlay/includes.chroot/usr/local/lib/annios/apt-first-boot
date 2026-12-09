@@ -139,21 +139,34 @@ def main():
     missing = [suite for suite in SUITES if suite not in covered]
     if missing:
         old = FALLBACK.read_text(encoding="utf-8") if FALLBACK.exists() else ""
+        base = changes.get(FALLBACK, (old, old))[1]
         extra = "\n".join(stanza(suite, SUITES[suite]) for suite in missing)
-        changes[FALLBACK] = (old, (old.rstrip() + "\n\n" if old.strip() else "") + extra)
-    # Validate and back up before updating; only fresh installed systems use this.
-    for path, (original, modified) in changes.items():
-        if path.exists():
-            backup(path, original)
-        safe_write(path, modified)
-    apt_pkg.init_config()
-    apt_pkg.init_system()
-    source_list = apt_pkg.SourceList()
-    if not source_list.read_main_list():
-        raise RuntimeError("APT rejected the resulting source configuration")
-    active = {item.dist for item in source_list.list if remote(item.uri)}
-    if not set(SUITES).issubset(active):
-        raise RuntimeError("Required suites unavailable")
+        changes[FALLBACK] = (old, (base.rstrip() + "\n\n" if base.strip() else "") + extra)
+    # Back up changed files and restore them if validation fails.
+    applied = []
+    try:
+        for path, (original, modified) in changes.items():
+            existed = path.exists()
+            mode = path.stat().st_mode & 0o777 if existed else 0o644
+            if existed:
+                backup(path, original)
+            safe_write(path, modified, mode)
+            applied.append((path, original, existed, mode))
+        apt_pkg.init_config()
+        apt_pkg.init_system()
+        source_list = apt_pkg.SourceList()
+        if not source_list.read_main_list():
+            raise RuntimeError("APT rejected the resulting source configuration")
+        active = {item.dist for item in source_list.list if remote(item.uri)}
+        if not set(SUITES).issubset(active):
+            raise RuntimeError("Required suites unavailable")
+    except Exception:
+        for path, original, existed, mode in reversed(applied):
+            if existed:
+                safe_write(path, original, mode)
+            else:
+                path.unlink(missing_ok=True)
+        raise
     safe_write(STATE / "complete", "Configured signed Debian trixie sources.\n", 0o600)
     print("ANNIOS_APT_FIRST_BOOT_PASS")
 
