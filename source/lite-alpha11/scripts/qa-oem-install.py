@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix="annios-install-qa-") as td:
     run("xorriso","-osirrox","on","-indev",str(iso),"-extract","/annios-express.cfg",str(work/"express.cfg"))
     original=(work/"express.cfg").read_text()
     assert "d-i passwd/make-user boolean false" in original
-    assert "d-i passwd/root-password-crypted password !" in original
+    assert "d-i passwd/root-password-crypted password !!" in original.splitlines()
     assert not any(line.startswith("d-i partman") for line in original.splitlines())
     preseed="\n".join(line for line in original.splitlines() if not line.startswith("d-i preseed/late_command"))+"\n"
     preseed+="""d-i partman-auto/disk string /dev/sda
