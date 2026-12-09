@@ -1,0 +1,84 @@
+name: ANNiOS - integrated ISO license and source inventory
+on:
+  push:
+    branches: [qa/annios-release-audit]
+    paths:
+      - '.github/workflows/integrated-release-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integrated-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-alpha12-vm-only
+          run-id: 48240608777
+          github-token: ${{ github.token }}
+          path: audit-input
+      - name: Verify exact ISO and extract package evidence
+        run: |
+          set -euo pipefail
+          cd audit-input
+          sha256sum -c PARTS-SHA256SUMS
+          cat annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-* > annios-lite-0.1-alpha12-oem-pilot-amd64.iso
+          sha256sum -c SHA256SUMS
+          rm -- annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-*
+          cd ..
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso squashfs-tools
+          mkdir -p audit-input/extracted audit-results source-evidence
+          xorriso -osirrox on -indev audit-input/annios-lite-0.1-alpha12-oem-pilot-amd64.iso -extract /live/filesystem.squashfs audit-input/filesystem.squashfs
+          unsquashfs -no-progress -no-xattrs -d audit-input/extracted audit-input/filesystem.squashfs var/lib/dpkg/status usr/share/doc
+          python3 source/lite-alpha11/scripts/audit-iso-packages.py audit-input/extracted audit-results --scope 'Integrated Alpha 12 Express + installed APT recovery, run 48240608777'
+          cp audit-input/SHA256SUMS audit-results/ISO-SHA256SUMS
+          printf '%s\n' 'Source ISO run: 48240608777' 'Source artifact: 16255565971' 'Source revision: 658329dd243118c37a0bd6d0cadbacf40b7db8d4' 'Scope: package inventory and notices; not legal or security certification.' > audit-results/provenance.txt
+      - name: Check exact source versions in authenticated Debian indices
+        run: |
+          set -euo pipefail
+          docker run --rm -i \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/source/lite-alpha11/scripts,target=/scripts,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/audit-results,target=/inventory,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/source-evidence,target=/output" \
+            debian:13 bash -se <<'QA'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -o APT::Update::Error-Mode=any update
+          apt-get install -y --no-install-recommends python3 ca-certificates debian-archive-keyring
+          rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+          rm -rf /var/lib/apt/lists/*
+          cat >/etc/apt/sources.list.d/source-audit.sources <<'SOURCES'
+          Types: deb-src
+          URIs: https://deb.debian.org/debian/
+          Suites: trixie trixie-updates
+          Components: main non-free-firmware
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+          Types: deb-src
+          URIs: https://security.debian.org/debian-security/
+          Suites: trixie-security
+          Components: main non-free-firmware
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+          SOURCES
+          apt-get -o APT::Update::Error-Mode=any -o Acquire::AllowInsecureRepositories=false update
+          python3 /scripts/audit-source-availability.py /inventory/corresponding-sources.tsv /output
+          cp /etc/apt/sources.list.d/source-audit.sources /output/
+          cp /inventory/ISO-SHA256SUMS /inventory/provenance.txt /output/
+          sha256sum /inventory/corresponding-sources.tsv > /output/source-inventory-sha256.txt
+          chmod -R a+rX /output
+          QA
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-alpha12-release-audit-evidence
+          path: |
+            audit-results/
+            source-evidence/
+          retention-days: 14
+          if-no-files-found: warn
