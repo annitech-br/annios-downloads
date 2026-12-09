@@ -1,0 +1,56 @@
+name: ANNiOS - graphical login and reboot QA
+on:
+  push:
+    branches: [qa/annios-graphical-login]
+    paths:
+      - '.github/workflows/graphical-login-qa.yml'
+      - 'source/lite-alpha11/scripts/qa-graphical-login.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: graphical-login-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  graphical-login:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the already tested integrated ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: integrated-alpha12-vm-only
+          run-id: 48240608777
+          github-token: ${{ github.token }}
+          path: qa-input
+      - name: Verify and reconstruct the exact image
+        run: |
+          set -euo pipefail
+          cd qa-input
+          sha256sum -c PARTS-SHA256SUMS
+          cat annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-* > annios-lite-0.1-alpha12-oem-pilot-amd64.iso
+          sha256sum -c SHA256SUMS
+          rm -- annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-*
+      - name: Prepare VM testing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso cpio
+          if [ -c /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+      - name: Verify actual graphical wizard, login, reboot and desktop settings
+        run: |
+          set -euo pipefail
+          python3 -m py_compile source/lite-alpha11/scripts/qa-graphical-login.py
+          mkdir -p qa-results
+          python3 source/lite-alpha11/scripts/qa-graphical-login.py qa-input/annios-lite-0.1-alpha12-oem-pilot-amd64.iso qa-results
+          cp qa-input/SHA256SUMS qa-results/ISO-SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha12-graphical-login-evidence
+          path: qa-results/
+          retention-days: 14
+          if-no-files-found: warn
