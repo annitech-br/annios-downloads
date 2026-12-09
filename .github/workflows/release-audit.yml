@@ -1,0 +1,51 @@
+name: ANNiOS - release package inventory and license evidence
+on:
+  push:
+    branches: [qa/annios-release-audit]
+    paths:
+      - '.github/workflows/release-audit.yml'
+      - 'source/lite-alpha11/scripts/audit-iso-packages.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect-approved-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download conventional Alpha 12 previously tested in VM
+        uses: actions/download-artifact@v4
+        with:
+          name: alpha12-experimental-iso-parts
+          run-id: 48230050552
+          github-token: ${{ github.token }}
+          path: audit-input
+      - name: Verify checksums and reconstruct the ISO
+        run: |
+          set -euo pipefail
+          cd audit-input
+          sha256sum -c PARTS-SHA256SUMS
+          cat annios-lite-0.1-alpha12-amd64.iso.part-* > annios-lite-0.1-alpha12-amd64.iso
+          sha256sum -c SHA256SUMS
+          rm -- annios-lite-0.1-alpha12-amd64.iso.part-*
+      - name: Extract the installed package database and copyright notices
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso squashfs-tools
+          mkdir -p audit-input/extracted audit-results
+          xorriso -osirrox on -indev audit-input/annios-lite-0.1-alpha12-amd64.iso -extract /live/filesystem.squashfs audit-input/filesystem.squashfs
+          unsquashfs -no-progress -no-xattrs -d audit-input/extracted audit-input/filesystem.squashfs var/lib/dpkg/status usr/share/doc
+          python3 source/lite-alpha11/scripts/audit-iso-packages.py audit-input/extracted audit-results
+          cp audit-input/SHA256SUMS audit-results/ISO-SHA256SUMS
+          printf '%s\n' 'Source ISO run: 48230050552' 'Source artifact: 16250587042' 'Source revision: 2e1dfbb8b008358b9dfbd46cca70ff37c7f10753' 'Scope: package inventory and notices; not legal or security certification.' > audit-results/provenance.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-release-audit-evidence
+          path: audit-results/
+          retention-days: 14
+          if-no-files-found: error
