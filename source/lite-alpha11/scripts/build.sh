@@ -22,6 +22,14 @@ case "$MODE" in
  configure) WORK="$ROOT/build/staged"; mkdir "$WORK";;
  *) echo 'Uso: build.sh [full|configure]' >&2; exit 2;;
 esac
+INSTALL_ARGS='debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br time/zone=America/Sao_Paulo passwd/root-login=false priority=high'
+ISO_FILENAME=annios-lite-0.1-alpha12-amd64.iso
+if [[ "${ANNIOS_EXPRESS:-0}" == 1 ]]; then
+  [[ "$EDITION" == lite && "$INSTALL_GUI" == true ]] || { echo 'Express pilot requires Lite graphical edition.' >&2; exit 2; }
+  ISO_VOLUME=ANNIOS_LITE_OEM_PILOT
+  ISO_FILENAME=annios-lite-0.1-alpha12-oem-pilot-amd64.iso
+  INSTALL_ARGS='debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br time/zone=America/Sao_Paulo auto=true priority=high preseed/file=/cdrom/annios-express.cfg'
+fi
 cd "$WORK"
 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
 umask 022
@@ -31,7 +39,7 @@ echo ":: ANNiOS stage: configure"
 lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get --apt-recommends false --cache false --apt-options '--yes -o Acquire::Retries=3' \
   --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' --checksums sha256 --archive-areas 'main non-free-firmware' --parent-archive-areas 'main non-free-firmware' \
   --debian-installer live --debian-installer-gui "$INSTALL_GUI" \
-  --bootappend-install 'debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br time/zone=America/Sao_Paulo passwd/root-login=false priority=high' \
+  --bootappend-install "$INSTALL_ARGS" \
   --firmware-chroot true --firmware-binary true --security true --updates true \
   --apt-secure true --apt-indices true --keyring-packages debian-archive-keyring \
   --mirror-binary https://deb.debian.org/debian/ --parent-mirror-binary https://deb.debian.org/debian/ \
@@ -39,6 +47,15 @@ lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get
   --bootappend-live 'boot=live components quiet locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo hostname=annios username=annios user-fullname=ANNiOS' \
   --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
 cp -a "$ROOT/overlay/." config/
+if [[ "${ANNIOS_EXPRESS:-0}" == 1 ]]; then
+  pilot="$ROOT/experimental/oem"
+  for tool in prepare provision wizard cleanup; do
+    install -D -m 755 "$pilot/$tool" "config/includes.chroot/usr/local/lib/annios-oem/$tool"
+  done
+  install -D -m 644 "$pilot/annios-oem-cleanup.service" config/includes.chroot/etc/systemd/system/annios-oem-cleanup.service
+  install -D -m 644 "$pilot/annios-express.cfg" config/includes.binary/annios-express.cfg
+  printf '%s\n' python3 python3-gi gir1.2-gtk-3.0 > config/package-lists/annios-oem.list.chroot
+fi
 chmod 755 config/hooks/live/0999-annios-locale.hook.chroot
 sed -i 's/^VERSION=0.1-alpha11$/VERSION=0.1-alpha12/' config/includes.chroot/usr/share/annios/release
 sed -i 's/0.1 alpha 11/0.1 alpha 12/g' config/includes.chroot/usr/share/annios/welcome/index.html
@@ -109,7 +126,7 @@ fi
 shopt -s nullglob
 isos=("$WORK"/*.iso)
 [[ ${#isos[@]} == 1 ]] || { echo 'ISO não encontrada ou saída ambígua.' >&2; exit 1; }
-cp -- "${isos[0]}" "$ROOT/dist/annios-lite-0.1-alpha12-amd64.iso"
+cp -- "${isos[0]}" "$ROOT/dist/$ISO_FILENAME"
 cd "$ROOT/dist"
-sha256sum annios-lite-0.1-alpha12-amd64.iso > SHA256SUMS
+sha256sum "$ISO_FILENAME" > SHA256SUMS
 printf 'ISO gerada em %s\n' "$ROOT/dist"
