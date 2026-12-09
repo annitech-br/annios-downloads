@@ -1,0 +1,92 @@
+#!/usr/bin/python3 -I
+"""Dedicated first-boot graphical session, running without administrative privileges."""
+import json
+import os
+import re
+import subprocess
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+if os.geteuid() == 0:
+    raise SystemExit("Do not start the wizard as root")
+
+window = Gtk.Window(title="Bem-vindo ao ANNiOS")
+window.set_default_size(640, 520)
+window.set_position(Gtk.WindowPosition.CENTER)
+window.fullscreen()
+window.connect("delete-event", lambda *_: True)
+outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+outer.set_halign(Gtk.Align.CENTER)
+outer.set_valign(Gtk.Align.CENTER)
+outer.set_margin_top(24)
+outer.set_margin_bottom(24)
+outer.set_margin_start(24)
+outer.set_margin_end(24)
+window.add(outer)
+logo = Gtk.Label()
+logo.set_markup("<span size='xx-large' weight='bold'>ANNiOS</span>")
+outer.pack_start(logo, False, False, 0)
+title = Gtk.Label(label="O sistema está instalado. Vamos configurar sua conta.")
+title.set_line_wrap(True)
+outer.pack_start(title, False, False, 0)
+grid = Gtk.Grid(column_spacing=12, row_spacing=12)
+outer.pack_start(grid, False, False, 0)
+entries = {}
+for row, (key, label) in enumerate([("name", "Seu nome"), ("login", "Nome de usuário"),
+                                    ("password", "Senha"), ("confirmation", "Confirmar senha")]):
+    item = Gtk.Label(label=label, xalign=0)
+    field = Gtk.Entry()
+    field.set_width_chars(28)
+    if key in ("password", "confirmation"):
+        field.set_visibility(False)
+        field.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+    entries[key] = field
+    grid.attach(item, 0, row, 1, 1)
+    grid.attach(field, 1, row, 1, 1)
+hint = Gtk.Label(label="Use pelo menos 10 caracteres na senha. O nome de usuário deve começar com uma letra minúscula.")
+hint.set_line_wrap(True)
+hint.set_max_width_chars(56)
+outer.pack_start(hint, False, False, 0)
+feedback = Gtk.Label()
+feedback.set_line_wrap(True)
+feedback.set_max_width_chars(56)
+outer.pack_start(feedback, False, False, 0)
+button = Gtk.Button(label="Criar minha conta e continuar")
+outer.pack_start(button, False, False, 0)
+
+def submit(*_):
+    name = entries["name"].get_text().strip()
+    login = entries["login"].get_text().strip()
+    password = entries["password"].get_text()
+    confirmation = entries["confirmation"].get_text()
+    if not name or not re.fullmatch(r"[a-z][a-z0-9_-]{1,23}", login):
+        feedback.set_text("Confira seu nome e o nome de usuário (2 a 24 caracteres).")
+        return
+    if len(password) < 10 or password != confirmation:
+        feedback.set_text("As senhas devem coincidir e ter pelo menos 10 caracteres.")
+        return
+    button.set_sensitive(False)
+    feedback.set_text("Configurando sua conta...")
+    while Gtk.events_pending():
+        Gtk.main_iteration_do(False)
+    try:
+        result = subprocess.run(["/usr/bin/sudo", "-n", "/usr/local/lib/annios-oem/provision"],
+                                input=json.dumps({"login": login, "name": name, "password": password}).encode(),
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                timeout=90)
+        if result.returncode == 0:
+            Gtk.main_quit()
+            return
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    finally:
+        entries["password"].set_text("")
+        entries["confirmation"].set_text("")
+    feedback.set_text("Não foi possível concluir. Confira os dados e tente novamente com o mesmo usuário.")
+    button.set_sensitive(True)
+
+button.connect("clicked", submit)
+entries["confirmation"].connect("activate", submit)
+window.show_all()
+Gtk.main()

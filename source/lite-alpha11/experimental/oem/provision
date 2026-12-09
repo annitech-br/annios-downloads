@@ -1,0 +1,128 @@
+#!/usr/bin/python3 -I
+"""One-time local account provisioning; no passwords in arguments or logs."""
+import fcntl
+import json
+import os
+import pathlib
+import pwd
+import re
+import subprocess
+import sys
+
+STATE = pathlib.Path("/var/lib/annios-oem")
+SETUP = "annios-setup"
+RULE = pathlib.Path("/etc/sudoers.d/annios-oem")
+LIGHTDM = pathlib.Path("/etc/lightdm/lightdm.conf.d/99-annios-oem.conf")
+SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+
+
+def reject():
+    raise ValueError("Provisioning not authorized or input invalid")
+
+
+def call(*args, data=None):
+    subprocess.run(args, input=data, check=True, env=SAFE_ENV,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=30)
+
+
+def exists(login):
+    try:
+        return pwd.getpwnam(login)
+    except KeyError:
+        return None
+
+
+def locked(login):
+    with open("/etc/shadow", encoding="utf-8") as f:
+        for line in f:
+            name, secret, *_ = line.rstrip("\n").split(":")
+            if name == login:
+                return not secret or secret.startswith(("!", "*"))
+    reject()
+
+
+def main():
+    if os.geteuid() != 0 or os.environ.get("SUDO_USER") != SETUP:
+        reject()
+    if not STATE.is_dir() or STATE.stat().st_uid != 0 or STATE.stat().st_mode & 0o077:
+        reject()
+    with (STATE / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not (STATE / "ready").is_file() or (STATE / "complete").exists():
+            reject()
+        if not locked("root") or not locked(SETUP):
+            reject()
+        payload = sys.stdin.buffer.read(8193)
+        if len(payload) > 8192:
+            reject()
+        data = json.loads(payload)
+        if not isinstance(data, dict) or set(data) != {"login", "name", "password"}:
+            reject()
+        login, name, password = (data[k] for k in ("login", "name", "password"))
+        if not all(isinstance(x, str) for x in (login, name, password)):
+            reject()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{1,23}", login):
+            reject()
+        if login in {"root", "admin", "administrator", "sudo", "annios", SETUP, "nobody"}:
+            reject()
+        if not 1 <= len(name.strip()) <= 80 or any(ord(c) < 32 or c in ":," for c in name):
+            reject()
+        if not 10 <= len(password) <= 128 or any(ord(c) < 32 or c == ":" for c in password):
+            reject()
+        pending = STATE / "pending"
+        if pending.exists():
+            if pending.read_text().strip() != login:
+                reject()
+        else:
+            if exists(login) or pathlib.Path("/home", login).exists() or pathlib.Path("/home", login).is_symlink():
+                reject()
+            # Persist intent before modifying accounts, so a reboot cannot
+            # authorize creation of a different administrator.
+            with pending.open("x") as f:
+                f.write(login + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+        other = [p.pw_name for p in pwd.getpwall()
+                 if 1000 <= p.pw_uid < 60000 and p.pw_name not in {SETUP, login}]
+        if other:
+            reject()
+        account = exists(login)
+        if account is None:
+            if pathlib.Path("/home", login).exists() or pathlib.Path("/home", login).is_symlink():
+                reject()
+            call("/usr/sbin/useradd", "-m", "-U", "-d", "/home/" + login,
+                 "-s", "/bin/bash", "-c", name, "--", login)
+            account = exists(login)
+        if account is None or account.pw_uid < 1000 or account.pw_dir != "/home/" + login:
+            reject()
+        # If an earlier attempt already established a password, never replace
+        # it during recovery. A different person cannot reset a valid account.
+        if locked(login):
+            call("/usr/sbin/chpasswd", data=(login + ":" + password + "\n").encode())
+        if locked(login):
+            reject()
+        call("/usr/sbin/usermod", "-aG", "sudo", "--", login)
+        # Remove the special session before marking completion.
+        # The normal account now has credentials and authenticated sudo.
+        LIGHTDM.unlink(missing_ok=True)
+        call("/usr/sbin/usermod", "--expiredate", "1", "-s", "/usr/sbin/nologin", "--", SETUP)
+        (STATE / "complete").touch(mode=0o600, exist_ok=False)
+        RULE.unlink(missing_ok=True)
+        (STATE / "ready").unlink(missing_ok=True)
+        pending.unlink(missing_ok=True)
+        # Do not restart services in a container/chroot. On a running system
+        # restart asynchronously after state and authorization are finalized.
+        if pathlib.Path("/run/systemd/system").is_dir():
+            subprocess.run(["/usr/bin/systemctl", "--no-block", "restart", "lightdm.service"],
+                           env=SAFE_ENV, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=False, timeout=10)
+
+
+try:
+    main()
+except Exception:
+    # No exception detail: it could contain user input or sensitive fields.
+    print("Não foi possível concluir a configuração. Confira os campos e tente novamente.",
+          file=sys.stderr)
+    sys.exit(1)

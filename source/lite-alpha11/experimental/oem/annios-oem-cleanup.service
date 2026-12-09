@@ -1,0 +1,12 @@
+[Unit]
+Description=Remove completed ANNiOS provisioning account
+ConditionPathExists=/var/lib/annios-oem/complete
+Before=lightdm.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/annios-oem/cleanup
+
+[Install]
+WantedBy=multi-user.target
