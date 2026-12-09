@@ -39,7 +39,7 @@ lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get
   --bootappend-live 'boot=live components quiet locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo hostname=annios username=annios user-fullname=ANNiOS' \
   --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
 cp -a "$ROOT/overlay/." config/
-chmod 755 config/hooks/live/0999-annios-locale.hook.chroot
+chmod 755 config/hooks/live/0999-annios-locale.hook.chroot config/includes.chroot/usr/local/lib/annios/apt-first-boot
 sed -i 's/^VERSION=0.1-alpha11$/VERSION=0.1-alpha12/' config/includes.chroot/usr/share/annios/release
 sed -i 's/0.1 alpha 11/0.1 alpha 12/g' config/includes.chroot/usr/share/annios/welcome/index.html
 if [[ "$EDITION" != lite ]]; then python3 "$ROOT/scripts/edition.py" prepare "$EDITION" config; fi
