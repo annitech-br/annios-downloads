@@ -15,26 +15,45 @@ concurrency:
 jobs:
   graphical-login:
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Download the already tested integrated ISO
-        uses: actions/download-artifact@v4
-        with:
-          name: integrated-alpha12-vm-only
-          run-id: 48240608777
-          github-token: ${{ github.token }}
-          path: qa-input
-      - name: Verify and reconstruct the exact image
+      - name: Download and verify the exact tested ISO with bounded retries
+        timeout-minutes: 35
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd qa-input
-          sha256sum -c PARTS-SHA256SUMS
-          cat annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-* > annios-lite-0.1-alpha12-oem-pilot-amd64.iso
-          sha256sum -c SHA256SUMS
-          rm -- annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-*
+          url='https://api.github.com/repos/annitech-br/annios-downloads/actions/artifacts/16255565971/zip'
+          expected='86f10f62d58871ee3232bdc75feb2e58df231275beac7bdfdcb3983939655b40'
+          verified=false
+          for attempt in 1 2 3; do
+            rm -f qa-input.zip
+            rm -rf -- qa-input
+            mkdir qa-input
+            echo "Downloading verified artifact (attempt $attempt/3)"
+            if curl --silent --show-error --fail --location \
+                 --connect-timeout 20 --max-time 600 \
+                 -H "Authorization: Bearer $GH_TOKEN" \
+                 -H 'Accept: application/vnd.github+json' \
+                 -H 'X-GitHub-Api-Version: 2022-11-28' \
+                 --output qa-input.zip "$url" \
+               && printf '%s  %s\n' "$expected" qa-input.zip | sha256sum -c - \
+               && unzip -q qa-input.zip -d qa-input \
+               && (cd qa-input && sha256sum -c PARTS-SHA256SUMS && \
+                 cat annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-* > annios-lite-0.1-alpha12-oem-pilot-amd64.iso && \
+                 sha256sum -c SHA256SUMS); then
+              verified=true
+              break
+            fi
+            echo 'Transfer incomplete or integrity check failed; discarding this attempt.'
+            sleep 5
+          done
+          test "$verified" = true
+          rm -- qa-input.zip qa-input/annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-*
+          echo ANNIOS_PINNED_ISO_TRANSFER_PASS
       - name: Prepare VM testing tools
         run: |
           sudo apt-get update
