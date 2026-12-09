@@ -1,0 +1,44 @@
+#!/bin/sh
+# Only run from the opt-in installer late command, on a fresh target.
+set -eu
+umask 077
+[ "$(id -u)" = 0 ]
+state=/var/lib/annios-oem
+[ ! -e "$state" ] || { echo 'Provisioning already initialized'; exit 1; }
+if getent passwd | awk -F: '$3>=1000 && $3<60000{found=1} END{exit !found}'; then
+    echo 'Existing personal account; refusing OEM preparation' >&2
+    exit 1
+fi
+! getent passwd annios-setup >/dev/null
+! getent group annios-setup >/dev/null
+test ! -e /var/lib/annios-oem-session
+passwd -l root >/dev/null
+install -d -m 0700 "$state"
+useradd -m -U -d /var/lib/annios-oem-session -s /bin/bash annios-setup
+passwd -l annios-setup >/dev/null
+chmod 0700 /var/lib/annios-oem-session
+install -d -m 0755 /etc/lightdm/lightdm.conf.d /usr/share/xsessions /etc/sudoers.d
+cat >/usr/share/xsessions/annios-setup.desktop <<'EOF'
+[Desktop Entry]
+Name=Configuração inicial ANNiOS
+Exec=/usr/local/lib/annios-oem/wizard
+Type=Application
+EOF
+cat >"$state/sudoers" <<'EOF'
+Defaults:annios-setup !log_input, !log_output
+annios-setup ALL=(root) NOPASSWD: NOSETENV: /usr/local/lib/annios-oem/provision ""
+EOF
+visudo -cf "$state/sudoers"
+install -m 0440 "$state/sudoers" /etc/sudoers.d/annios-oem
+cat >/etc/lightdm/lightdm.conf.d/99-annios-oem.conf <<'EOF'
+[Seat:*]
+autologin-user=annios-setup
+autologin-user-timeout=0
+autologin-session=annios-setup
+allow-guest=false
+allow-user-switching=false
+greeter-show-remote-login=false
+EOF
+touch "$state/ready"
+# Cleanup of the expired setup user takes place on the next boot.
+systemctl enable annios-oem-cleanup.service
