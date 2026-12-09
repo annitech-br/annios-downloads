@@ -8,6 +8,7 @@ import argparse
 import concurrent.futures
 import csv
 import hashlib
+import http.client
 import json
 import pathlib
 import re
@@ -43,7 +44,7 @@ for item in manifest:
     package_keys = []
     for entry in first:
         key = (entry["sha256"], entry["bytes"])
-        if not re.fullmatch(r"[a-f0-9]{64}", key[0]) or not isinstance(key[1], int) or key[1] < 1:
+        if not re.fullmatch(r"[a-f0-9]{64}", key[0]) or not isinstance(key[1], int) or key[1] < 0:
             raise ValueError("Invalid archive digest or size")
         package_keys.append(key)
         urls = tasks.setdefault(key, set())
@@ -54,7 +55,8 @@ for item in manifest:
                     if (parsed.scheme != "https" or parsed.hostname not in HOSTS
                             or parsed.username or parsed.password or parsed.query
                             or parsed.fragment or parsed.port is not None
-                            or not parsed.path.endswith((".dsc", ".gz", ".xz", ".bz2", ".lzma", ".zst", ".diff"))):
+                            or not parsed.path.startswith(("/debian/pool/", "/debian-security/pool/"))
+                            or ".." in pathlib.PurePosixPath(urllib.parse.unquote(parsed.path)).parts):
                         raise ValueError("Unexpected authenticated archive URL")
                     urls.add(file["url"])
     packages[package] = set(package_keys)
@@ -83,7 +85,7 @@ def verify(task):
                 if count != size or digest.hexdigest() != expected:
                     raise ValueError("Archive size or digest does not match authenticated index")
                 return (expected, size), ("VERIFIED", url, "")
-            except (OSError, ValueError, urllib.error.URLError) as exc:
+            except (OSError, ValueError, http.client.HTTPException, urllib.error.URLError) as exc:
                 last_error = str(exc)[:300]
                 if attempt < 2:
                     time.sleep(2 ** attempt)
