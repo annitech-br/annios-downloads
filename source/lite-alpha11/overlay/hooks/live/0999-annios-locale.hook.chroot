@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+# Generate pt-BR even when package recommendations are disabled.
+if ! grep -qx 'pt_BR.UTF-8 UTF-8' /etc/locale.gen; then
+    sed -i '/^# *pt_BR.UTF-8 UTF-8$/d' /etc/locale.gen
+    printf '%s\n' 'pt_BR.UTF-8 UTF-8' >> /etc/locale.gen
+fi
+locale-gen
+update-locale --reset LANG=pt_BR.UTF-8 LANGUAGE=pt_BR:pt:en
+locale -a | grep -qi '^pt_BR\.utf8$'
+systemctl enable systemd-timesyncd.service

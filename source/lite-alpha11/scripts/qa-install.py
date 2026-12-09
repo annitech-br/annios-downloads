@@ -124,6 +124,23 @@ exec >/dev/ttyS0 2>&1
 ! mountpoint -q /run/live/medium
 ! grep -qw 'boot=live' /proc/cmdline
 getent passwd anniosqa
+# Validate installed account metadata without exposing password hashes.
+uid=$(id -u anniosqa)
+[ "$uid" -ge 1000 ]
+id -nG anniosqa | tr ' ' '\\n' | grep -qx sudo
+test "$(stat -c %u /home/anniosqa)" = "$uid"
+passwd -S root | awk '$2=="L"{ok=1} END{exit !ok}'
+passwd -S anniosqa | awk '$2=="P"{ok=1} END{exit !ok}'
+locale -a | grep -qi '^pt_BR[.]utf8$'
+test -s /usr/share/icons/ANNiOS/index.theme
+test -x /usr/bin/atril
+test -x /usr/local/bin/annios-datetime
+test -x /usr/local/bin/annios-control
+test -x /usr/local/bin/annios-audio-info
+test -s /etc/xdg/autostart/annios-first-login.desktop
+test -s /usr/share/applications/annios-control.desktop
+sh -n /usr/local/bin/annios-control
+test -x /usr/bin/apt
 test -x /usr/bin/xfce4-session
 grep -q '^PRETTY_NAME="ANNiOS ' /etc/os-release
 systemctl is-active --quiet lightdm.service

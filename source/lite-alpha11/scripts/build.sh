@@ -10,7 +10,7 @@ command -v lb >/dev/null || { echo 'Instale live-build primeiro.' >&2; exit 1; }
 mkdir -p "$ROOT/build" "$ROOT/dist"
 MODE=${1:-full}
 EDITION=${ANNIOS_EDITION:-lite}
-ISO_APP="ANNiOS Lite"; ISO_VOLUME=ANNIOS_LITE_A11; INSTALL_GUI=true
+ISO_APP="ANNiOS Lite"; ISO_VOLUME=ANNIOS_LITE_A12; INSTALL_GUI=true
 if [[ "$EDITION" != lite ]]; then
   [[ "$MODE" == configure ]] || { echo "Use o workflow de edições ou configure." >&2; exit 2; }
   EDITION_NAME=$(python3 "$ROOT/scripts/edition.py" name "$EDITION")
@@ -31,12 +31,46 @@ echo ":: ANNiOS stage: configure"
 lb config --mode debian --distribution trixie --architecture amd64 --apt apt-get --apt-recommends false --cache false --apt-options '--yes -o Acquire::Retries=3' \
   --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' --checksums sha256 --archive-areas 'main non-free-firmware' --parent-archive-areas 'main non-free-firmware' \
   --debian-installer live --debian-installer-gui "$INSTALL_GUI" \
-  --firmware-chroot true --firmware-binary true --security true \
+  --bootappend-install 'debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br time/zone=America/Sao_Paulo passwd/root-login=false priority=high' \
+  --firmware-chroot true --firmware-binary true --security true --updates true \
+  --apt-secure true --apt-indices true --keyring-packages debian-archive-keyring \
+  --mirror-binary https://deb.debian.org/debian/ --parent-mirror-binary https://deb.debian.org/debian/ \
+  --mirror-binary-security https://security.debian.org/ --parent-mirror-binary-security https://security.debian.org/ \
   --bootappend-live 'boot=live components quiet locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo hostname=annios username=annios user-fullname=ANNiOS' \
   --iso-application "$ISO_APP" --iso-publisher 'AnnITech' --iso-volume "$ISO_VOLUME"
 cp -a "$ROOT/overlay/." config/
+chmod 755 config/hooks/live/0999-annios-locale.hook.chroot
+sed -i 's/^VERSION=0.1-alpha11$/VERSION=0.1-alpha12/' config/includes.chroot/usr/share/annios/release
+sed -i 's/0.1 alpha 11/0.1 alpha 12/g' config/includes.chroot/usr/share/annios/welcome/index.html
 if [[ "$EDITION" != lite ]]; then python3 "$ROOT/scripts/edition.py" prepare "$EDITION" config; fi
-chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check
+# Use the same panel defaults for new XFCE users and sessions without a local profile.
+if [[ "$EDITION" == lite ]]; then
+  overlay=config/includes.chroot
+  panel=xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+  whisker=xfce4/panel/whiskermenu-1.rc
+  install -D -m 644 "$overlay/etc/skel/.config/$panel" "$overlay/etc/xdg/$panel"
+  install -D -m 644 "$overlay/etc/skel/.config/$whisker" "$overlay/etc/xdg/$whisker"
+  # Theme is restored from the approved visual archive before copying the overlay.
+  test -s "$overlay/usr/share/icons/ANNiOS/index.theme"
+  xsettings=xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
+  python3 - "$overlay" "$xsettings" <<'PYTHEME'
+from pathlib import Path
+import sys, xml.etree.ElementTree as ET
+overlay=Path(sys.argv[1])
+paths=[overlay/"etc/xdg"/sys.argv[2],overlay/"etc/skel/.config"/sys.argv[2]]
+for p in paths:
+    root=ET.parse(p).getroot() if p.exists() else ET.Element("channel",name="xsettings",version="1.0")
+    net=root.find("./property[@name='Net']")
+    if net is None: net=ET.SubElement(root,"property",name="Net",type="empty")
+    icon=net.find("./property[@name='IconThemeName']")
+    if icon is None: icon=ET.SubElement(net,"property",name="IconThemeName")
+    icon.set("type","string")
+    icon.set("value","ANNiOS")
+    p.parent.mkdir(parents=True,exist_ok=True)
+    ET.ElementTree(root).write(p,encoding="utf-8",xml_declaration=True)
+PYTHEME
+fi
+chmod 755 config/includes.chroot/usr/local/bin/annios-info config/includes.chroot/usr/local/bin/annios-app-check config/includes.chroot/usr/local/bin/annios-datetime config/includes.chroot/usr/local/bin/annios-control config/includes.chroot/usr/local/bin/annios-audio-info
 # Preserve the upstream boot mechanics; customize only the copied templates.
 bash "$ROOT/scripts/brand-boot.sh" config "$ISO_APP"
 if [[ "$INSTALL_GUI" == true ]]; then
@@ -75,7 +109,7 @@ fi
 shopt -s nullglob
 isos=("$WORK"/*.iso)
 [[ ${#isos[@]} == 1 ]] || { echo 'ISO não encontrada ou saída ambígua.' >&2; exit 1; }
-cp -- "${isos[0]}" "$ROOT/dist/annios-lite-0.1-alpha11-amd64.iso"
+cp -- "${isos[0]}" "$ROOT/dist/annios-lite-0.1-alpha12-amd64.iso"
 cd "$ROOT/dist"
-sha256sum annios-lite-0.1-alpha11-amd64.iso > SHA256SUMS
+sha256sum annios-lite-0.1-alpha12-amd64.iso > SHA256SUMS
 printf 'ISO gerada em %s\n' "$ROOT/dist"

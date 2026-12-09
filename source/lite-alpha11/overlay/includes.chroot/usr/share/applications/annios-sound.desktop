@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Som e microfone
+Name[pt_BR]=Som e microfone
+Comment=Teste e recupere o áudio
+Exec=/usr/local/bin/annios-control --audio
+Icon=multimedia-volume-control
+Terminal=false
+Categories=Settings;AudioVideo;
+StartupNotify=false

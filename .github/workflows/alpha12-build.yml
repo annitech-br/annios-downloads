@@ -1,0 +1,86 @@
+name: ANNiOS Lite Alpha 12 - experimental build and QA
+on:
+  push:
+    branches: [fix/alpha12-ptbr-installer]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alpha12-experimental-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: source/lite-alpha11
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate graphical tools and build experimental deb
+        run: |
+          set -euo pipefail
+          sh -n overlay/includes.chroot/usr/local/bin/annios-control
+          bash -n scripts/build-packages.sh
+          bash scripts/build-packages.sh
+          dpkg-deb --contents dist/packages/pool/main/a/annios-desktop-tools/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-experimental-deb
+          path: source/lite-alpha11/dist/packages/pool/**/*.deb
+          retention-days: 3
+          if-no-files-found: error
+      - name: Build experimental image in disposable Debian container
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker run --rm --privileged --mount "type=bind,source=$PWD,target=/src" --workdir /src debian:13 bash -ec '
+            bash scripts/install-build-deps.sh
+            bash scripts/validate.sh
+            bash scripts/build.sh
+          ' 2>&1 | tee dist/alpha12-build.log
+          sudo chmod -R a+rX dist
+          cd dist
+          sha256sum -c SHA256SUMS
+      - name: Release build space
+        run: |
+          sudo rm -rf -- "$PWD/build"
+          df -h .
+      - name: Install virtual machine testing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso python3-pil cpio openssl
+          if [ -c /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+      - name: Live boot and audio test (virtual hardware)
+        run: bash scripts/smoke-iso.sh dist/annios-lite-0.1-alpha12-amd64.iso
+      - name: Installed disk boot and account checks (disposable VM)
+        run: python3 scripts/qa-install.py dist/annios-lite-0.1-alpha12-amd64.iso dist/install-qa
+      - name: Prepare experimental artifact
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          split -b 1000000000 -d -a 3 annios-lite-0.1-alpha12-amd64.iso annios-lite-0.1-alpha12-amd64.iso.part-
+          sha256sum annios-lite-0.1-alpha12-amd64.iso.part-* > PARTS-SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-experimental-iso-parts
+          path: |
+            source/lite-alpha11/dist/*.iso.part-*
+            source/lite-alpha11/dist/*SHA256SUMS
+          retention-days: 3
+          if-no-files-found: error
+      - name: Preserve build and QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-qa-evidence
+          path: |
+            source/lite-alpha11/dist/*.log
+            source/lite-alpha11/dist/*.txt
+            source/lite-alpha11/dist/*.ppm
+            source/lite-alpha11/dist/install-qa/
+          retention-days: 7
+          if-no-files-found: warn

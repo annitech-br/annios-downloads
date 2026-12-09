@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Data e hora
+Name[pt_BR]=Data e hora
+Comment=Configure o relógio, o fuso e o horário automático
+Exec=/usr/local/bin/annios-datetime
+Icon=preferences-system-time
+Terminal=false
+Categories=Settings;System;X-XFCE-SettingsDialog;
+StartupNotify=false

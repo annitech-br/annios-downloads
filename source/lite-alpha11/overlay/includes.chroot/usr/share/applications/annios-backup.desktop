@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Backup de arquivos
+Name[pt_BR]=Backup de arquivos
+Comment=Faça uma cópia dos seus arquivos
+Exec=/usr/local/bin/annios-control --backup
+Icon=document-save
+Terminal=false
+Categories=Utility;
+StartupNotify=false

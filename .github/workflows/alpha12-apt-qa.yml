@@ -1,0 +1,64 @@
+name: ANNiOS - signed APT repository QA
+on:
+  push:
+    branches: [fix/alpha12-ptbr-installer]
+    paths:
+      - '.github/workflows/alpha12-apt-qa.yml'
+      - 'source/lite-alpha11/scripts/build-packages.sh'
+      - 'source/lite-alpha11/overlay/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apt-signature-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify signed repository and reject tampered metadata
+        run: |
+          set -euo pipefail
+          docker run --rm -i --mount "type=bind,source=$GITHUB_WORKSPACE/source/lite-alpha11,target=/src,readonly" debian:13 bash -se <<'QA'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y --no-install-recommends apt-utils gnupg gpgv ca-certificates
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf -- "$GNUPGHOME"' EXIT
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'ANNiOS disposable QA key' ed25519 sign 1d
+          key=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"{print $10;exit}')
+          test -n "$key"
+          ANNIOS_SIGNING_KEY="$key" bash /src/scripts/build-packages.sh /tmp/annios-repo
+          chmod -R a+rX /tmp/annios-repo
+          install -m 644 /tmp/annios-repo/annios-archive-keyring.gpg /usr/share/keyrings/annios-qa.gpg
+          printf '%s\n' 'deb [signed-by=/usr/share/keyrings/annios-qa.gpg] file:/tmp/annios-repo experimental main' > /tmp/annios-qa.list
+          opts=(-o Dir::Etc::sourcelist=/tmp/annios-qa.list -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any -o Acquire::AllowInsecureRepositories=false -o APT::Get::AllowUnauthenticated=false)
+          mkdir -p /tmp/annios-lists /tmp/annios-download
+          opts+=(-o Dir::State::lists=/tmp/annios-lists)
+          apt-get "${opts[@]}" update
+          apt-cache "${opts[@]}" policy annios-desktop-tools
+          cd /tmp/annios-download
+          apt-get "${opts[@]}" download annios-desktop-tools
+          deb=$(find . -maxdepth 1 -name '*.deb' -print -quit)
+          test -n "$deb"
+          test "$(dpkg-deb -f "$deb" Package)" = annios-desktop-tools
+          dpkg-deb --contents "$deb"
+          echo ANNIOS_SIGNED_APT_DOWNLOAD_PASS
+          # Change a signed field while leaving the signature intact. Use new
+          # lists so a previous verified index cannot mask a rejection.
+          sed -i 's/^Origin: ANNiOS$/Origin: ANNiOS-TAMPERED/' /tmp/annios-repo/dists/experimental/InRelease
+          grep -q '^Origin: ANNiOS-TAMPERED$' /tmp/annios-repo/dists/experimental/InRelease
+          mkdir -p /tmp/annios-negative-lists
+          if apt-get "${opts[@]}" -o Dir::State::lists=/tmp/annios-negative-lists update > /tmp/rejection.log 2>&1; then
+            cat /tmp/rejection.log
+            echo 'FAIL: APT accepted modified signed metadata'
+            exit 1
+          fi
+          cat /tmp/rejection.log
+          grep -Ei 'BADSIG|signature|assinatura|not signed|verification' /tmp/rejection.log
+          echo ANNIOS_TAMPERED_APT_REJECTED_PASS
+          QA
