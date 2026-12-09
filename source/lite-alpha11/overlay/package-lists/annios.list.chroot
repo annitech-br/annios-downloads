@@ -116,3 +116,4 @@ blueman
 cups
 system-config-printer
 simple-scan
+python3-apt

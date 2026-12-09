@@ -141,6 +141,9 @@ test -s /etc/xdg/autostart/annios-first-login.desktop
 test -s /usr/share/applications/annios-control.desktop
 sh -n /usr/local/bin/annios-control
 test -x /usr/bin/apt
+test -f /var/lib/annios/apt-first-boot/complete
+systemctl is-enabled --quiet annios-apt-first-boot.service
+/usr/bin/python3 -c 'import apt_pkg; apt_pkg.init(); s=apt_pkg.SourceList(); assert s.read_main_list(); assert {"trixie","trixie-updates","trixie-security"}.issubset({i.dist for i in s.list if i.uri.startswith(("http://","https://"))}); assert not any(i.uri.startswith("cdrom:") for i in s.list)'
 test -x /usr/bin/xfce4-session
 grep -q '^PRETTY_NAME="ANNiOS ' /etc/os-release
 systemctl is-active --quiet lightdm.service
