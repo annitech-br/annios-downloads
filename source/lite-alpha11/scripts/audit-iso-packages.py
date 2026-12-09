@@ -11,6 +11,7 @@ import shutil
 parser = argparse.ArgumentParser()
 parser.add_argument("root", type=pathlib.Path)
 parser.add_argument("output", type=pathlib.Path)
+parser.add_argument("--scope", default="Verified conventional Alpha 12 ISO; not the Express pilot.")
 args = parser.parse_args()
 root = args.root.resolve(strict=True)
 out = args.output
@@ -90,7 +91,7 @@ summary = {
     "copyright_notices_collected": sum(bool(r[6]) for r in rows),
     "copyright_notices_unresolved": sum(not r[6] for r in rows),
     "packages_flagged_for_review": sum(bool(r[7]) for r in rows),
-    "scope": "Verified conventional Alpha 12 ISO; not the Express pilot.",
+    "scope": args.scope,
     "license_compliance_certified": False,
     "corresponding_source_archives_collected": False,
     "publication_approved": False,
