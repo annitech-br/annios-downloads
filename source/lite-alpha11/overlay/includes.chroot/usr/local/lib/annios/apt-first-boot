@@ -1,0 +1,175 @@
+#!/usr/bin/python3 -I
+"""Initialize signed upstream APT sources on the first installed boot.
+
+No network access, key import, upgrade, or modification of third-party
+network repositories. Preserve original CD-ROM entries in root-only backups.
+"""
+import os
+import pathlib
+import re
+import subprocess
+import tempfile
+import apt_pkg
+
+APT = pathlib.Path("/etc/apt")
+STATE = pathlib.Path("/var/lib/annios/apt-first-boot")
+FALLBACK = APT / "sources.list.d/annios-upstream.sources"
+KEYRING = pathlib.Path("/usr/share/keyrings/debian-archive-keyring.gpg")
+SUITES = {
+    "trixie": "https://deb.debian.org/debian",
+    "trixie-updates": "https://deb.debian.org/debian",
+    "trixie-security": "https://security.debian.org/debian-security",
+}
+LINE = re.compile(r"^\s*(deb(?:-src)?)\s+(?:\[[^\]]*\]\s+)?(\S+)\s+(\S+)")
+FIELD = re.compile(r"^([A-Za-z][A-Za-z0-9-]*):\s*(.*)$")
+
+
+def safe_write(path, data, mode=0o644):
+    if path.is_symlink():
+        raise RuntimeError("Refusing symbolic link: " + str(path))
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".annios-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+            os.fchmod(f.fileno(), mode)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def backup(path, data):
+    dst = STATE / "backups" / path.relative_to(APT)
+    dst.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if not dst.exists():
+        safe_write(dst, data, 0o600)
+
+
+def fields(paragraph):
+    parsed = {}
+    name = None
+    for line in paragraph.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        match = FIELD.match(line)
+        if match:
+            name = match[1].lower()
+            parsed[name] = match[2].strip()
+        elif line[0].isspace() and name:
+            parsed[name] += " " + line.strip()
+    return parsed
+
+
+def remote(uri):
+    return uri.startswith(("https://", "http://", "mirror://", "mirror+https://",
+                           "mirror+http://", "tor+https://", "tor+http://"))
+
+
+def stanza(suite, uri):
+    return (
+        "Types: deb\n"
+        "URIs: " + uri + "\n"
+        "Suites: " + suite + "\n"
+        "Components: main non-free-firmware\n"
+        "Signed-By: " + str(KEYRING) + "\n"
+    )
+
+
+def main():
+    if os.geteuid() != 0:
+        raise RuntimeError("Administrative privileges required")
+    if "boot=live" in pathlib.Path("/proc/cmdline").read_text().split():
+        return
+    if subprocess.run(["mountpoint", "-q", "/run/live/medium"]).returncode == 0:
+        return
+    if not KEYRING.is_file():
+        raise RuntimeError("Archive keyring unavailable")
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if (STATE / "complete").is_file():
+        return
+    (APT / "sources.list.d").mkdir(exist_ok=True)
+    paths = [APT / "sources.list", *sorted((APT / "sources.list.d").glob("*.list")),
+             *sorted((APT / "sources.list.d").glob("*.sources"))]
+    covered = set()
+    changes = {}
+    for path in paths:
+        if not path.exists():
+            continue
+        if path.is_symlink():
+            raise RuntimeError("Source configuration uses a symbolic link")
+        original = path.read_text(encoding="utf-8")
+        if path.suffix == ".sources":
+            chunks = re.split(r"(\n[ \t]*\n)", original)
+            for i in range(0, len(chunks), 2):
+                part = chunks[i]
+                data = fields(part)
+                if data.get("enabled", "yes").lower() == "no":
+                    continue
+                uris = data.get("uris", "").split()
+                cdrom = [u for u in uris if u.startswith("cdrom:")]
+                if cdrom:
+                    if len(cdrom) != len(uris):
+                        raise RuntimeError("Mixed CD-ROM and network sources need manual review")
+                    # Keep the original stanza, explicitly disabled.
+                    if re.search(r"(?im)^Enabled:", part):
+                        part = re.sub(r"(?im)^Enabled:.*$", "Enabled: no", part)
+                    else:
+                        part = part.rstrip("\n") + "\nEnabled: no\n"
+                    chunks[i] = part
+                    continue
+                if "deb" in data.get("types", "").split() and any(remote(u) for u in uris):
+                    covered.update(data.get("suites", "").split())
+            modified = "".join(chunks)
+        else:
+            lines = original.splitlines(keepends=True)
+            for i, line in enumerate(lines):
+                match = LINE.match(line)
+                if not match:
+                    continue
+                kind, uri, suite = match.groups()
+                if uri.startswith("cdrom:"):
+                    lines[i] = "# ANNiOS: mídia de instalação desativada: " + line.lstrip()
+                elif kind == "deb" and remote(uri):
+                    covered.add(suite)
+            modified = "".join(lines)
+        if modified != original:
+            changes[path] = (original, modified)
+    missing = [suite for suite in SUITES if suite not in covered]
+    if missing:
+        old = FALLBACK.read_text(encoding="utf-8") if FALLBACK.exists() else ""
+        base = changes.get(FALLBACK, (old, old))[1]
+        extra = "\n".join(stanza(suite, SUITES[suite]) for suite in missing)
+        changes[FALLBACK] = (old, (base.rstrip() + "\n\n" if base.strip() else "") + extra)
+    # Back up changed files and restore them if validation fails.
+    applied = []
+    try:
+        for path, (original, modified) in changes.items():
+            existed = path.exists()
+            mode = path.stat().st_mode & 0o777 if existed else 0o644
+            if existed:
+                backup(path, original)
+            safe_write(path, modified, mode)
+            applied.append((path, original, existed, mode))
+        apt_pkg.init_config()
+        apt_pkg.init_system()
+        source_list = apt_pkg.SourceList()
+        if not source_list.read_main_list():
+            raise RuntimeError("APT rejected the resulting source configuration")
+        active = {item.dist for item in source_list.list if remote(item.uri)}
+        if not set(SUITES).issubset(active):
+            raise RuntimeError("Required suites unavailable")
+    except Exception:
+        for path, original, existed, mode in reversed(applied):
+            if existed:
+                safe_write(path, original, mode)
+            else:
+                path.unlink(missing_ok=True)
+        raise
+    safe_write(STATE / "complete", "Configured signed Debian trixie sources.\n", 0o600)
+    print("ANNIOS_APT_FIRST_BOOT_PASS")
+
+
+if __name__ == "__main__":
+    main()
