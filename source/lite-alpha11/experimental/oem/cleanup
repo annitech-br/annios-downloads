@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+state=/var/lib/annios-oem
+[ -f "$state/complete" ] || exit 0
+[ ! -e /etc/sudoers.d/annios-oem ] || exit 1
+[ ! -e /etc/lightdm/lightdm.conf.d/99-annios-oem.conf ] || exit 1
+if getent passwd annios-setup >/dev/null; then
+    # The temporary home is kept locked; never recursively delete user files.
+    userdel annios-setup
+fi
