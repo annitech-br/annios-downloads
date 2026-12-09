@@ -1,0 +1,53 @@
+name: ANNiOS - verify corresponding source archives
+on:
+  push:
+    branches: [qa/annios-release-audit]
+    paths:
+      - '.github/workflows/verify-source-archives.yml'
+      - 'source/lite-alpha11/scripts/verify-source-archives.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: verify-source-archives-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify-sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download authenticated source-index evidence for integrated ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: integrated-alpha12-release-audit-evidence
+          run-id: 48281120034
+          github-token: ${{ github.token }}
+          path: audit-input
+      - name: Verify every required archive against authenticated manifest
+        timeout-minutes: 45
+        run: |
+          set -euo pipefail
+          mkdir -p verification
+          mapfile -t manifests < <(find audit-input -type f -name source-archive-manifest.json)
+          test "${#manifests[@]}" -eq 1
+          python3 - "${manifests[0]}" <<'PY'
+          import json,pathlib,sys
+          manifest=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert len(manifest)==673, "Incomplete integrated ISO source manifest"
+          assert len({(r["source"],r["version"]) for r in manifest})==673
+          PY
+          sha256sum "${manifests[0]}" > verification/manifest-sha256.txt
+          printf '%s\n' 'Integrated ISO run: 48240608777' 'Integrated source-index audit run: 48281120034' 'Integrity verification only; no source archives republished or retained.' > verification/provenance.txt
+          python3 -m py_compile source/lite-alpha11/scripts/verify-source-archives.py
+          python3 source/lite-alpha11/scripts/verify-source-archives.py "${manifests[0]}" verification
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-alpha12-source-file-verification
+          path: verification/
+          retention-days: 14
+          if-no-files-found: warn
