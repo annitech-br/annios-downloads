@@ -151,6 +151,18 @@ test -s /etc/xdg/autostart/annios-first-login.desktop
 test -s /usr/share/applications/annios-control.desktop
 sh -n /usr/local/bin/annios-control
 test -x /usr/bin/apt
+test -f /var/lib/annios/apt-first-boot/complete
+systemctl is-enabled --quiet annios-apt-first-boot.service
+/usr/bin/python3 -c 'import apt_pkg; apt_pkg.init(); s=apt_pkg.SourceList(); assert s.read_main_list(); assert {"trixie","trixie-updates","trixie-security"}.issubset({i.dist for i in s.list if i.uri.startswith(("http://","https://"))}); assert not any(i.uri.startswith("cdrom:") for i in s.list)'
+echo ANNIOS_INSTALLED_APT_SOURCES_PASS
+# Installation is performed without networking; only this disposable installed
+# guest has outbound connectivity. Never disable TLS or archive verification.
+nm-online -q -t 60
+timeout 180 apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=2 update
+timeout 120 apt-get -y --no-install-recommends install hello
+test "$(dpkg-query -W -f='${Status}' hello)" = "install ok installed"
+runuser -u anniosqa -- /usr/bin/hello
+echo ANNIOS_INSTALLED_APT_DOWNLOAD_PASS
 test -x /usr/bin/xfce4-session
 grep -q '^PRETTY_NAME="ANNiOS ' /etc/os-release
 systemctl is-active --quiet lightdm.service
@@ -208,8 +220,8 @@ fi
     run("qemu-img","create","-f","qcow2",str(disk),"20G")
     kvm=os.access("/dev/kvm",os.R_OK|os.W_OK)
     accel=["-accel","kvm","-cpu","host"] if kvm else ["-accel","tcg,thread=multi"]
-    base=["qemu-system-x86_64",*accel,"-m","4096","-smp","2","-display","none","-vga","std","-nic","none","-monitor","none","-drive",f"file={disk},format=qcow2,if=ide,index=0"]
-    guest(base+["-cdrom",str(iso),"-kernel",str(work/"kernel"),"-initrd",str(work/"qa-initrd.gz"),"-append","vga=788 auto=true priority=critical debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br ---","-no-reboot"],"gtk-install",b"ANNIOS_GTK_INSTALL_LATE_PASS",1500,True)
-    guest(base+["-boot","c","-no-reboot"],"installed-boot",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",420,False)
-    (out/"install-result.txt").write_text("PASS: GTK express installer completed; installed boot launched restricted graphical wizard; one-time helper created a normal account and revoked setup authorization. Interactive login still requires QA.\n")
+    base=["qemu-system-x86_64",*accel,"-m","4096","-smp","2","-display","none","-vga","std","-monitor","none","-drive",f"file={disk},format=qcow2,if=ide,index=0"]
+    guest(base+["-nic","none","-cdrom",str(iso),"-kernel",str(work/"kernel"),"-initrd",str(work/"qa-initrd.gz"),"-append","vga=788 auto=true priority=critical debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br ---","-no-reboot"],"gtk-install",b"ANNIOS_GTK_INSTALL_LATE_PASS",1500,True)
+    guest(base+["-nic","user,model=e1000","-boot","c","-no-reboot"],"installed-boot",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",720,False)
+    (out/"install-result.txt").write_text("PASS: GTK express installer completed; installed boot launched restricted graphical wizard; one-time helper created a normal account and revoked setup authorization. Signed APT update and package installation passed on the installed VM. Interactive login still requires QA.\n")
     print("ANNIOS_OEM_FULL_INSTALL_PASS",flush=True)
