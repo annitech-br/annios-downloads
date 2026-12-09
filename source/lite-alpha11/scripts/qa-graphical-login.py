@@ -55,7 +55,6 @@ def guest(cmd,name,marker,seconds,require_exit):
             serial_offset=0
             wizard_sent=False
             login_sent=0
-            login_time=0.0
             while time.monotonic()-started<seconds:
                 elapsed=int(time.monotonic()-started)
                 data=serial.read_bytes()
@@ -66,20 +65,17 @@ def guest(cmd,name,marker,seconds,require_exit):
                     keyboard(sock,["ctrl-a"]+textkeys("teste annios")+["tab"]+textkeys("anniosqa")+["tab"]+textkeys(qa_password)+["tab"]+textkeys(qa_password)+["ret"])
                     wizard_sent=True
                     print("QA: submitted account via virtual keyboard",flush=True)
-                if b"ANNIOS_QA_GREETER_READY" in data and b"ANNIOS_QA_GRAPHICAL_LOGIN_PASS" not in data:
-                    if login_sent==0:
-                        time.sleep(3)
-                        qmp(sock,out/(name+"-greeter.ppm"))
-                        keyboard(sock,["ctrl-a"]+textkeys(qa_password)+["ret"])
-                        login_sent=1
-                        login_time=time.monotonic()
-                    elif login_sent==1 and time.monotonic()-login_time>25:
-                        # Greeters configured to ask for the login name need both fields.
-                        keyboard(sock,["ctrl-a"]+textkeys("anniosqa")+["ret"])
-                        time.sleep(1)
-                        keyboard(sock,["ctrl-a"]+textkeys(qa_password)+["ret"])
-                        login_sent=2
-                        print("QA: tried username and password prompts",flush=True)
+                if b"ANNIOS_QA_GREETER_READY" in data and not login_sent:
+                    # Verified screenshot: username is initially focused and the
+                    # password is a separate entry. Do not type secrets into username.
+                    time.sleep(3)
+                    qmp(sock,out/(name+"-greeter.ppm"))
+                    keyboard(sock,["ctrl-a"]+textkeys("anniosqa")+["tab","ctrl-a"]+textkeys(qa_password)+["ret"])
+                    login_sent=1
+                    print("QA: submitted username and password to separate fields",flush=True)
+                if b"ANNIOS_QA_GUEST_FAIL" in data:
+                    qmp(sock,out/(name+"-failure.ppm"))
+                    raise RuntimeError(name+" guest assertion failed")
                 if elapsed-last>=30:
                     try:
                         qmp(sock,out/(name+"-last.ppm"))
@@ -155,6 +151,7 @@ cat >/target/usr/local/lib/annios-qa-installed <<'EOF'
 #!/bin/sh
 set -eu
 exec >/dev/ttyS0 2>&1
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo ANNIOS_QA_GUEST_FAIL; fi' EXIT
 ! mountpoint -q /run/live/medium
 ! grep -qw 'boot=live' /proc/cmdline
 if [ ! -f /var/lib/annios-oem/complete ]; then
@@ -199,7 +196,14 @@ echo ANNIOS_QA_GREETER_READY
 attempt=0
 until pgrep -u anniosqa -x xfce4-session >/dev/null; do
     attempt=$((attempt+1))
-    [ "$attempt" -lt 150 ] || { echo 'Graphical authentication did not create an XFCE session'; exit 1; }
+    if [ "$attempt" -ge 150 ]; then
+        echo 'Graphical authentication did not create an XFCE session'
+        # Log only authentication/session outcomes for this disposable account.
+        # Do not dump arbitrary usernames, environment variables or credentials.
+        journalctl -b -u lightdm.service --no-pager -o cat | grep -E 'session (opened|closed) for user anniosqa([ (]|$)|authentication failure.*user=anniosqa([ ]|$)' || :
+        loginctl list-sessions --no-legend | awk '$3=="anniosqa" {print "Session:",$1,$2,$3,$4}'
+        exit 1
+    fi
     sleep 1
 done
 session_pid=$(pgrep -u anniosqa -x xfce4-session | head -n 1)
@@ -236,7 +240,9 @@ echo ANNIOS_INSTALLED_APT_SOURCES_PASS
 test -x /usr/bin/xfce4-session
 grep -q '^PRETTY_NAME="ANNiOS ' /etc/os-release
 systemctl is-active --quiet lightdm.service
+sync
 printf '\\nANNIOS_OEM_INSTALLED_BOOT_PASS\\n'
+systemctl --no-block poweroff
 EOF
 chmod 755 /target/usr/local/lib/annios-qa-installed
 cat >/target/etc/systemd/system/annios-qa-installed.service <<'EOF'
@@ -292,8 +298,8 @@ fi
     accel=["-accel","kvm","-cpu","host"] if kvm else ["-accel","tcg,thread=multi"]
     base=["qemu-system-x86_64",*accel,"-m","4096","-smp","2","-display","none","-vga","std","-monitor","none","-drive",f"file={disk},format=qcow2,if=ide,index=0"]
     guest(base+["-nic","none","-cdrom",str(iso),"-kernel",str(work/"kernel"),"-initrd",str(work/"qa-initrd.gz"),"-append","vga=788 auto=true priority=critical debian-installer/locale=pt_BR.UTF-8 keyboard-configuration/xkb-keymap=br ---","-no-reboot"],"gtk-install",b"ANNIOS_GTK_INSTALL_LATE_PASS",1500,True)
-    guest(base+["-nic","none","-boot","c","-no-reboot"],"installed-boot",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",720,False)
-    guest(base+["-nic","none","-boot","c","-no-reboot"],"reboot-login",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",720,False)
+    guest(base+["-nic","none","-boot","c","-no-reboot"],"installed-boot",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",720,True)
+    guest(base+["-nic","none","-boot","c","-no-reboot"],"reboot-login",b"ANNIOS_OEM_INSTALLED_BOOT_PASS",720,True)
     assert b"ANNIOS_QA_GUI_PROVISION_PASS" in (out/"installed-boot.serial.log").read_bytes()
     assert b"ANNIOS_QA_REBOOT_CLEANUP_PASS" in (out/"reboot-login.serial.log").read_bytes()
     for name in ("installed-boot","reboot-login"):
