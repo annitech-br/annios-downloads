@@ -1,0 +1,98 @@
+name: ANNiOS Express OEM - pilot QA
+on:
+  push:
+    branches: [feat/annios-express-oem]
+    paths:
+      - '.github/workflows/express-oem-qa.yml'
+      - 'source/lite-alpha11/experimental/oem/**'
+      - 'source/lite-alpha11/scripts/build.sh'
+      - 'source/lite-alpha11/scripts/qa-oem-install.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: express-oem-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  provision-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [fresh, resume]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test one-time account creation in disposable Debian
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          docker run --rm --mount "type=bind,source=$GITHUB_WORKSPACE/source/lite-alpha11,target=/src,readonly" debian:13 sh -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y --no-install-recommends python3 sudo passwd systemd
+            sh /src/experimental/oem/test-provision.sh "$1"
+          ' -- "$SCENARIO"
+  express-iso:
+    needs: provision-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    defaults:
+      run:
+        shell: bash
+        working-directory: source/lite-alpha11
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile pilot ISO
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/qa-oem-install.py
+          bash -n scripts/build.sh
+          mkdir -p dist
+          docker run --rm --privileged --mount "type=bind,source=$PWD,target=/src" --workdir /src debian:13 bash -ec '
+            bash scripts/install-build-deps.sh
+            bash scripts/validate.sh
+            ANNIOS_EXPRESS=1 bash scripts/build.sh
+          ' 2>&1 | tee dist/oem-build.log
+          sudo chmod -R a+rX dist
+          cd dist
+          sha256sum -c SHA256SUMS
+      - name: Free build space
+        run: sudo rm -rf -- "$PWD/build"
+      - name: Prepare virtual machine tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso cpio openssl
+          if [ -c /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+      - name: Install from pilot ISO and verify first-boot account flow
+        run: python3 scripts/qa-oem-install.py dist/annios-lite-0.1-alpha12-oem-pilot-amd64.iso dist/oem-qa
+      - name: Prepare VM-only test artifact
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          split -b 1000000000 -d -a 3 annios-lite-0.1-alpha12-oem-pilot-amd64.iso annios-lite-0.1-alpha12-oem-pilot-amd64.iso.part-
+          sha256sum *.iso.part-* > PARTS-SHA256SUMS
+          printf '%s\n' 'PILOTO EXPERIMENTAL - SOMENTE PARA MAQUINA VIRTUAL DESCARTAVEL' > LEIA-ANTES.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: express-oem-vm-only
+          path: |
+            source/lite-alpha11/dist/*.iso.part-*
+            source/lite-alpha11/dist/*SHA256SUMS
+            source/lite-alpha11/dist/LEIA-ANTES.txt
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: express-oem-qa-evidence
+          path: |
+            source/lite-alpha11/dist/oem-build.log
+            source/lite-alpha11/dist/oem-qa/
+          retention-days: 7
+          if-no-files-found: warn
