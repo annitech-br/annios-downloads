@@ -1,0 +1,67 @@
+name: ANNiOS - exact source version availability
+on:
+  push:
+    branches: [qa/annios-release-audit]
+    paths:
+      - '.github/workflows/source-availability.yml'
+      - 'source/lite-alpha11/scripts/audit-source-availability.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Obtain previously verified package inventory
+        uses: actions/download-artifact@v4
+        with:
+          name: alpha12-release-audit-evidence
+          run-id: 48237634982
+          github-token: ${{ github.token }}
+          path: inventory
+      - name: Compare exact versions with authenticated Debian source indices
+        run: |
+          set -euo pipefail
+          mkdir -p source-evidence
+          docker run --rm -i \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/source/lite-alpha11/scripts,target=/scripts,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/inventory,target=/inventory,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/source-evidence,target=/output" \
+            debian:13 bash -se <<'QA'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -o APT::Update::Error-Mode=any update
+          apt-get install -y --no-install-recommends python3 ca-certificates debian-archive-keyring
+          rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+          rm -rf /var/lib/apt/lists/*
+          cat >/etc/apt/sources.list.d/source-audit.sources <<'SOURCES'
+          Types: deb-src
+          URIs: https://deb.debian.org/debian/
+          Suites: trixie trixie-updates
+          Components: main non-free-firmware
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+          Types: deb-src
+          URIs: https://security.debian.org/debian-security/
+          Suites: trixie-security
+          Components: main non-free-firmware
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+          SOURCES
+          apt-get -o APT::Update::Error-Mode=any -o Acquire::AllowInsecureRepositories=false update
+          python3 /scripts/audit-source-availability.py /inventory/corresponding-sources.tsv /output
+          cp /etc/apt/sources.list.d/source-audit.sources /output/
+          cp /inventory/ISO-SHA256SUMS /inventory/provenance.txt /output/
+          sha256sum /inventory/corresponding-sources.tsv > /output/source-inventory-sha256.txt
+          chmod -R a+rX /output
+          QA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-source-availability-evidence
+          path: source-evidence/
+          retention-days: 14
+          if-no-files-found: error
