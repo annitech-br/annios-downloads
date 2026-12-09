@@ -1,0 +1,140 @@
+name: ANNiOS - installed APT recovery and regression QA
+on:
+  push:
+    branches: [fix/annios-apt-first-boot]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: installed-apt-qa-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: source/lite-alpha11
+jobs:
+  installed-sources-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [offline-media, existing-sources]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source recovery and actual APT download
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          docker run --rm -i --mount "type=bind,source=$GITHUB_WORKSPACE/source/lite-alpha11,target=/src,readonly" debian:13 bash -s -- "$SCENARIO" <<'QA'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3-apt ca-certificates debian-archive-keyring util-linux
+          if [ "$1" = offline-media ]; then
+            rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+            printf '%s\n' 'deb cdrom:[ANNiOS Lite Install Media]/ trixie main' > /etc/apt/sources.list
+            cp /etc/apt/sources.list /tmp/original-media.list
+            printf '%s\n' 'Types: deb' 'URIs: cdrom:[ANNiOS]/' 'Suites: trixie' 'Components: main' > /etc/apt/sources.list.d/media.sources
+            cp /etc/apt/sources.list.d/media.sources /tmp/original-media.sources
+          else
+            cp /etc/apt/sources.list.d/debian.sources /tmp/original-debian.sources
+          fi
+          printf '%s\n' '# Custom configuration must be preserved.' > /etc/apt/sources.list.d/custom.list
+          cp /etc/apt/sources.list.d/custom.list /tmp/original-custom.list
+          /usr/bin/python3 -I /src/overlay/includes.chroot/usr/local/lib/annios/apt-first-boot
+          test -f /var/lib/annios/apt-first-boot/complete
+          cmp /tmp/original-custom.list /etc/apt/sources.list.d/custom.list
+          if [ "$1" = offline-media ]; then
+            cmp /tmp/original-media.list /var/lib/annios/apt-first-boot/backups/sources.list
+            cmp /tmp/original-media.sources /var/lib/annios/apt-first-boot/backups/sources.list.d/media.sources
+          else
+            cmp /tmp/original-debian.sources /etc/apt/sources.list.d/debian.sources
+          fi
+          /usr/bin/python3 -c 'import apt_pkg; apt_pkg.init(); s=apt_pkg.SourceList(); assert s.read_main_list(); assert {"trixie","trixie-updates","trixie-security"}.issubset({i.dist for i in s.list}); assert not any(i.uri.startswith("cdrom:") for i in s.list)'
+          find /etc/apt/sources.list.d -type f -exec sha256sum {} + | sort > /tmp/sources-before
+          /usr/bin/python3 -I /src/overlay/includes.chroot/usr/local/lib/annios/apt-first-boot
+          find /etc/apt/sources.list.d -type f -exec sha256sum {} + | sort > /tmp/sources-after
+          cmp /tmp/sources-before /tmp/sources-after
+          apt-get -o APT::Update::Error-Mode=any update
+          mkdir /tmp/package-test
+          cd /tmp/package-test
+          apt-get download hello
+          test "$(dpkg-deb -f ./hello_*.deb Package)" = hello
+          echo ANNIOS_INSTALLED_APT_DOWNLOAD_PASS
+          QA
+  build-and-test:
+    needs: installed-sources-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate graphical tools and build experimental deb
+        run: |
+          set -euo pipefail
+          sh -n overlay/includes.chroot/usr/local/bin/annios-control
+          bash -n scripts/build-packages.sh
+          bash scripts/build-packages.sh
+          dpkg-deb --contents dist/packages/pool/main/a/annios-desktop-tools/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-experimental-deb
+          path: source/lite-alpha11/dist/packages/pool/**/*.deb
+          retention-days: 3
+          if-no-files-found: error
+      - name: Build experimental image in disposable Debian container
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker run --rm --privileged --mount "type=bind,source=$PWD,target=/src" --workdir /src debian:13 bash -ec '
+            bash scripts/install-build-deps.sh
+            bash scripts/validate.sh
+            bash scripts/build.sh
+          ' 2>&1 | tee dist/alpha12-build.log
+          sudo chmod -R a+rX dist
+          cd dist
+          sha256sum -c SHA256SUMS
+      - name: Release build space
+        run: |
+          sudo rm -rf -- "$PWD/build"
+          df -h .
+      - name: Install virtual machine testing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso python3-pil cpio openssl
+          if [ -c /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+      - name: Live boot and audio test (virtual hardware)
+        run: bash scripts/smoke-iso.sh dist/annios-lite-0.1-alpha12-amd64.iso
+      - name: Installed disk boot and account checks (disposable VM)
+        run: python3 scripts/qa-install.py dist/annios-lite-0.1-alpha12-amd64.iso dist/install-qa
+      - name: Prepare experimental artifact
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          split -b 1000000000 -d -a 3 annios-lite-0.1-alpha12-amd64.iso annios-lite-0.1-alpha12-amd64.iso.part-
+          sha256sum annios-lite-0.1-alpha12-amd64.iso.part-* > PARTS-SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-experimental-iso-parts
+          path: |
+            source/lite-alpha11/dist/*.iso.part-*
+            source/lite-alpha11/dist/*SHA256SUMS
+          retention-days: 3
+          if-no-files-found: error
+      - name: Preserve build and QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha12-qa-evidence
+          path: |
+            source/lite-alpha11/dist/*.log
+            source/lite-alpha11/dist/*.txt
+            source/lite-alpha11/dist/*.ppm
+            source/lite-alpha11/dist/install-qa/
+          retention-days: 7
+          if-no-files-found: warn
